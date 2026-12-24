@@ -4,3 +4,4 @@
 pub mod deck;
 pub mod equalizer;
 pub mod playlist;
+pub mod visualizer;

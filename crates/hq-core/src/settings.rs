@@ -58,6 +58,17 @@ pub enum Language {
     English,
 }
 
+/// What the small display next to the time shows.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Default, Serialize, Deserialize)]
+#[serde(rename_all = "lowercase")]
+pub enum Visualizer {
+    /// Bars per frequency range.
+    #[default]
+    Spectrum,
+    /// The waveform of the last few milliseconds.
+    Oscilloscope,
+}
+
 /// Preferences about the window itself.
 #[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
 #[serde(default)]
@@ -71,6 +82,8 @@ pub struct InterfaceSettings {
     pub show_equalizer: bool,
     /// Whether the playlist panel is shown.
     pub show_playlist: bool,
+    /// Kind of the small display.
+    pub visualizer: Visualizer,
     /// No scrolling text or glow.
     pub reduce_motion: bool,
     /// Use the title bar of the operating system instead of the drawn one.
@@ -84,6 +97,7 @@ impl Default for InterfaceSettings {
             skin: None,
             show_equalizer: true,
             show_playlist: true,
+            visualizer: Visualizer::default(),
             reduce_motion: false,
             system_title_bar: false,
         }

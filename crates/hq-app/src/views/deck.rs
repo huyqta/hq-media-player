@@ -3,17 +3,34 @@
 use std::time::Duration;
 
 use eframe::egui;
+use hq_audio::shared::AnalysisTap;
 use hq_core::{Balance, PlaybackEngine, PlaybackState, PlayerCommand, Volume};
 
 use crate::app::UiState;
 use crate::format;
 use crate::player::Player;
-use crate::widgets::lcd_display::{Display, lcd};
+use crate::views::visualizer::visualizer;
+use crate::widgets::lcd_display::{self, Display, lcd};
 use crate::widgets::slider::{Slider, slider};
 use crate::widgets::transport_button::{Face, button};
 
-pub fn deck<E: PlaybackEngine>(ui: &mut egui::Ui, player: &mut Player<E>, state: &mut UiState) {
-    display(ui, player, state);
+/// Share of the top row taken by the time display.
+const LCD_SHARE: f32 = 0.62;
+
+pub fn deck<E: PlaybackEngine>(
+    ui: &mut egui::Ui,
+    player: &mut Player<E>,
+    state: &mut UiState,
+    tap: &AnalysisTap,
+) {
+    ui.horizontal(|ui| {
+        ui.spacing_mut().item_spacing.x = 4.0;
+        let full = ui.available_width();
+        display(ui, player, state, (full * LCD_SHARE).floor());
+        let size = egui::vec2(ui.available_width(), lcd_display::HEIGHT);
+        let audible = (player.state() == PlaybackState::Playing).then_some(tap);
+        visualizer(ui, state, audible, size);
+    });
     seek_bar(ui, player, state);
     ui.horizontal(|ui| {
         transport(ui, player, state);
@@ -25,7 +42,7 @@ pub fn deck<E: PlaybackEngine>(ui: &mut egui::Ui, player: &mut Player<E>, state:
     });
 }
 
-fn display<E: PlaybackEngine>(ui: &mut egui::Ui, player: &Player<E>, state: &UiState) {
+fn display<E: PlaybackEngine>(ui: &mut egui::Ui, player: &Player<E>, state: &UiState, width: f32) {
     let strings = state.strings;
     let now = player.now_playing();
     let title = match (player.state(), now) {
@@ -44,7 +61,6 @@ fn display<E: PlaybackEngine>(ui: &mut egui::Ui, player: &Player<E>, state: &UiS
         alert: state.notice.is_some(),
         clock,
     };
-    let width = ui.available_width();
     lcd(ui, &state.skin, &view, width);
 }
 

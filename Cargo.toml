@@ -16,6 +16,7 @@ hq-dsp = { path = "crates/hq-dsp" }
 
 anyhow = "1.0"
 triple_buffer = "9.0.1"
+realfft = "3.5.1"
 rfd = "0.17.2"
 rtrb = "0.4.1"
 crossbeam-channel = "0.5"

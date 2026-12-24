@@ -43,6 +43,9 @@ pub struct Strings {
     pub preset_needs_name: &'static str,
     pub preset_name_taken: &'static str,
     pub cancel: &'static str,
+    pub spectrum: &'static str,
+    pub oscilloscope: &'static str,
+    pub switch_display: &'static str,
 }
 
 const VIETNAMESE: Strings = Strings {
@@ -86,6 +89,9 @@ const VIETNAMESE: Strings = Strings {
     preset_needs_name: "Hãy đặt tên cho preset",
     preset_name_taken: "Tên này đã dành cho preset có sẵn",
     cancel: "Hủy",
+    spectrum: "Phổ tần số",
+    oscilloscope: "Dao động ký",
+    switch_display: "Bấm để đổi kiểu hiển thị",
 };
 
 const ENGLISH: Strings = Strings {
@@ -129,6 +135,9 @@ const ENGLISH: Strings = Strings {
     preset_needs_name: "Give the preset a name",
     preset_name_taken: "This name belongs to a built-in preset",
     cancel: "Cancel",
+    spectrum: "Spectrum",
+    oscilloscope: "Oscilloscope",
+    switch_display: "Click to switch the display",
 };
 
 pub fn for_language(language: Language) -> &'static Strings {

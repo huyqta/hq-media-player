@@ -1874,6 +1874,7 @@ dependencies = [
  "criterion",
  "hq-core",
  "proptest",
+ "realfft",
 ]
 
 [[package]]

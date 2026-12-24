@@ -16,6 +16,7 @@ use crate::player::Player;
 use crate::skin::Skin;
 use crate::strings::{self, Strings};
 use crate::views::equalizer::EqualizerView;
+use crate::views::visualizer::VisualizerView;
 use crate::widgets::title_bar;
 use crate::window_fit::WindowFit;
 use crate::{storage, theme, views};
@@ -34,6 +35,7 @@ pub struct UiState {
     /// Equalizer presets saved by the user.
     pub presets: Vec<EqPreset>,
     pub equalizer: EqualizerView,
+    pub visualizer: VisualizerView,
 }
 
 /// Sample rate assumed for the response curve until a device is open.
@@ -106,6 +108,7 @@ impl PlayerApp {
             open_requested: false,
             presets: settings.presets.clone(),
             equalizer: EqualizerView::default(),
+            visualizer: VisualizerView::default(),
         };
         Ok(Self {
             player,
@@ -213,7 +216,7 @@ impl eframe::App for PlayerApp {
                 }
             }
             egui::Frame::new().inner_margin(6).show(ui, |ui| {
-                views::deck::deck(ui, &mut self.player, &mut self.ui);
+                views::deck::deck(ui, &mut self.player, &mut self.ui, &self.tap);
                 if self.ui.interface.show_equalizer {
                     ui.separator();
                     let rate = match self.tap.sample_rate() {
@@ -239,7 +242,10 @@ impl eframe::App for PlayerApp {
         }
         // Draw at the rate of the screen while something moves, not otherwise.
         let minimized = ui.input(|input| input.viewport().minimized == Some(true));
-        if self.player.state() == PlaybackState::Playing && !minimized {
+        // After a pause the bars fall first, then drawing stops altogether.
+        let moving =
+            self.player.state() == PlaybackState::Playing || self.ui.visualizer.is_moving();
+        if moving && !minimized {
             ui.ctx().request_repaint();
         }
     }
