@@ -10,10 +10,6 @@ publish = false
 
 # Versions are pinned here once; crates refer to them with `workspace = true`.
 [workspace.dependencies]
-hq-core = { path = "crates/hq-core" }
-hq-dsp = { path = "crates/hq-dsp" }
-hq-audio = { path = "crates/hq-audio" }
-hq-library = { path = "crates/hq-library" }
 
 anyhow = "1.0"
 eframe = "0.38.1"
