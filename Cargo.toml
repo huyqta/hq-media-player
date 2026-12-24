@@ -25,10 +25,11 @@ cpal = "0.18.2"
 assert_no_alloc = "1.1"
 criterion = "0.8"
 directories = "6.0"
-eframe = "0.38.1"
+eframe = { version = "0.38.1", features = ["persistence"] }
 pollster = "0.4"
 proptest = "1"
 rubato = "5.1.1"
+raw-window-handle = "0.6.2"
 serde = { version = "1.0", features = ["derive"] }
 symphonia = { version = "0.6.1", default-features = false, features = [
     "aac", "adpcm", "aiff", "alac", "flac", "id3v1", "id3v2", "isomp4", "mkv",
@@ -36,6 +37,7 @@ symphonia = { version = "0.6.1", default-features = false, features = [
 ] }
 symphonia-adapter-libopus = "0.3.0"
 tempfile = "3"
+souvlaki = "0.9.3"
 thiserror = "2.0"
 toml = "0.9"
 tracing = "0.1"

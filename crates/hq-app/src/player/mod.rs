@@ -33,6 +33,8 @@ pub struct Player<E> {
     /// A track that was asked for and has not started yet. Events about other
     /// tracks are leftovers until it does.
     expected: Option<TrackId>,
+    /// Whether the expected track is to be heard, or only made ready.
+    expected_autoplay: bool,
     failures: u32,
     volume: Volume,
     balance: Balance,
@@ -50,6 +52,7 @@ impl<E: PlaybackEngine> Player<E> {
             state: PlaybackState::Stopped,
             now: None,
             expected: None,
+            expected_autoplay: true,
             failures: 0,
             volume: Volume::default(),
             balance: Balance::default(),
@@ -137,6 +140,10 @@ impl<E: PlaybackEngine> Player<E> {
 
     /// Plays a row of the playlist from its start.
     pub fn play_track(&mut self, id: TrackId) {
+        self.load(id, Duration::ZERO, true);
+    }
+
+    fn load(&mut self, id: TrackId, start: Duration, autoplay: bool) {
         if !self.playlist.select(id) {
             return;
         }
@@ -144,30 +151,50 @@ impl<E: PlaybackEngine> Player<E> {
             return;
         };
         self.expected = Some(id);
+        self.expected_autoplay = autoplay;
         self.send(EngineCommand::Load {
             id,
             source,
-            start: Duration::ZERO,
-            autoplay: true,
+            start,
+            autoplay,
         });
         self.sync_next();
         self.apply(StateInput::Load);
+        if !autoplay {
+            self.apply(StateInput::Pause);
+        }
+    }
+
+    /// Refills the playlist of an earlier run and, if `current` names a row,
+    /// makes that track ready at `position` without playing it.
+    pub fn restore(
+        &mut self,
+        paths: Vec<PathBuf>,
+        current: Option<usize>,
+        position: Duration,
+    ) -> Vec<(TrackId, PathBuf)> {
+        let added = self.append(paths);
+        match current.and_then(|index| added.get(index)) {
+            Some(&(id, _)) => self.load(id, position, false),
+            None => self.sync_next(),
+        }
+        added
+    }
+
+    fn append(&mut self, paths: Vec<PathBuf>) -> Vec<(TrackId, PathBuf)> {
+        let before = self.playlist.len();
+        self.playlist
+            .extend(paths.iter().cloned().map(MediaSource::File));
+        let ids = self.playlist.entries()[before..].iter();
+        ids.map(|entry| entry.id).zip(paths).collect()
     }
 
     /// Appends files; starts the first one when the list was empty and nothing
     /// is playing. Returns the new rows.
     pub fn add_files(&mut self, paths: Vec<PathBuf>) -> Vec<(TrackId, PathBuf)> {
         let start = self.state == PlaybackState::Stopped && self.playlist.is_empty();
-        let before = self.playlist.len();
-        let first = self
-            .playlist
-            .extend(paths.iter().cloned().map(MediaSource::File));
-        let added = self.playlist.entries()[before..]
-            .iter()
-            .map(|entry| entry.id)
-            .zip(paths)
-            .collect();
-        match first {
+        let added = self.append(paths);
+        match added.first().map(|&(id, _)| id) {
             Some(first) if start => {
                 // Under shuffle any of the new tracks may open the list.
                 let id = if self.playlist.is_shuffled() {
@@ -278,6 +305,11 @@ impl<E: PlaybackEngine> Player<E> {
         }
         self.expected = None;
         self.failures += 1;
+        if !self.expected_autoplay {
+            // A restored track that is gone must not start another one.
+            self.stop();
+            return;
+        }
         match self.playlist.upcoming() {
             Some(next) if self.failures <= MAX_FAILURES => self.play_track(next),
             _ => {

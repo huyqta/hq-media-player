@@ -1,20 +1,24 @@
 //! The root application object, driven by eframe on the UI thread.
 
+use std::ffi::c_void;
 use std::path::{Path, PathBuf};
 use std::sync::Arc;
+use std::time::Duration;
 
 use eframe::egui;
 use hq_audio::AudioEngine;
 use hq_audio::output::CpalOutput;
 use hq_audio::shared::AnalysisTap;
 use hq_core::{
-    EqPreset, InterfaceSettings, MediaSource, PlaybackState, PlayerCommand, PlayerEvent, Settings,
-    TrackId,
+    EqPreset, InterfaceSettings, MediaSource, PlaybackState, PlayerCommand, PlayerEvent, Session,
+    Settings, TrackId,
 };
 
 use hq_library::WaveformCache;
 
+use crate::actions::{self, Action};
 use crate::loader::{Loaded, Loader};
+use crate::media_keys::MediaKeys;
 use crate::player::Player;
 use crate::skin::Skin;
 use crate::strings::{self, Strings};
@@ -58,6 +62,9 @@ pub struct PlayerApp {
     /// What is being heard, for the displays.
     tap: Arc<AnalysisTap>,
     waveforms: WaveformWorker,
+    media_keys: MediaKeys,
+    /// Play the first of the files named on the command line.
+    play_next_added: bool,
 }
 
 /// A seed that differs between runs; nothing depends on its quality.
@@ -74,6 +81,7 @@ impl PlayerApp {
     /// Fails when the engine thread cannot be created.
     pub fn new(
         context: &egui::Context,
+        window: Option<*mut c_void>,
         settings: Settings,
         settings_path: Option<PathBuf>,
         files: Vec<PathBuf>,
@@ -102,7 +110,19 @@ impl PlayerApp {
             // Lets skin authors see their changes at once.
             loader.watch_skin(path);
         }
-        if !files.is_empty() {
+        let session = settings_path
+            .as_deref()
+            .map(|path| storage::load_session(&storage::session_path(path)))
+            .unwrap_or_default();
+        // Files to open now take precedence over the place in the old list.
+        let play_next_added = !files.is_empty();
+        let current = session.current.filter(|_| !play_next_added);
+        let position = session.position();
+        let rows = player.restore(session.tracks, current, position);
+        if !rows.is_empty() {
+            loader.read_info(rows);
+        }
+        if play_next_added {
             loader.expand(files);
         }
         let ui = UiState {
@@ -130,6 +150,8 @@ impl PlayerApp {
             window_fit: WindowFit::default(),
             tap,
             waveforms,
+            media_keys: MediaKeys::new(context, window),
+            play_next_added,
         })
     }
 
@@ -137,7 +159,15 @@ impl PlayerApp {
         while let Some(loaded) = self.loader.try_recv() {
             match loaded {
                 Loaded::Files(paths) => {
+                    // An empty list starts by itself; a restored one does not.
+                    let had_tracks = !self.player.playlist().is_empty();
                     let rows = self.player.add_files(paths);
+                    if std::mem::take(&mut self.play_next_added)
+                        && had_tracks
+                        && let Some(&(id, _)) = rows.first()
+                    {
+                        self.player.play_track(id);
+                    }
                     self.loader.read_info(rows);
                 }
                 Loaded::Skin(skin) => self.ui.skin = *skin,
@@ -192,10 +222,55 @@ impl PlayerApp {
         if context.egui_wants_keyboard_input() {
             return;
         }
-        let delete = context.input(|input| input.key_pressed(egui::Key::Delete));
-        if delete && let Some(id) = self.ui.selected.take() {
-            self.player.remove(id);
+        let focused = context.memory(|memory| memory.focused().is_some());
+        // Taken before the widgets see them, so one press does one thing.
+        let actions: Vec<Action> = context.input_mut(|input| {
+            let mut actions = Vec::new();
+            input.events.retain(|event| {
+                let egui::Event::Key {
+                    key,
+                    pressed: true,
+                    modifiers,
+                    ..
+                } = event
+                else {
+                    return true;
+                };
+                match actions::shortcut(*key, *modifiers, focused) {
+                    Some(action) => {
+                        actions.push(action);
+                        false
+                    }
+                    None => true,
+                }
+            });
+            actions
+        });
+        for action in actions {
+            actions::apply(action, &mut self.player, &mut self.ui);
         }
+    }
+
+    fn session(&self) -> Session {
+        let playlist = self.player.playlist();
+        let entries = playlist.entries();
+        let current = playlist
+            .current()
+            .and_then(|id| entries.iter().position(|entry| entry.id == id));
+        let tracks = entries
+            .iter()
+            .map(|entry| {
+                let MediaSource::File(path) = &entry.source;
+                path.clone()
+            })
+            .collect();
+        // Zero while stopped.
+        let position = if self.player.state() == PlaybackState::Stopped {
+            Duration::ZERO
+        } else {
+            self.player.position()
+        };
+        Session::new(tracks, current, position)
     }
 }
 
@@ -227,6 +302,14 @@ impl eframe::App for PlayerApp {
         }
         self.take_dropped_files(context);
         self.handle_keys(context);
+        while let Some(event) = self.media_keys.try_recv() {
+            if let Some(action) = actions::media_action(&event) {
+                actions::apply(action, &mut self.player, &mut self.ui);
+            }
+        }
+        let position = self.player.position();
+        self.media_keys
+            .publish(self.player.state(), self.player.now_playing(), position);
         if std::mem::take(&mut self.ui.open_requested) {
             self.loader.open_dialog();
         }
@@ -282,6 +365,9 @@ impl eframe::App for PlayerApp {
         let Some(path) = &self.settings_path else {
             return;
         };
+        if let Err(error) = storage::save_session(&storage::session_path(path), &self.session()) {
+            tracing::warn!(%error, "cannot save the playlist");
+        }
         self.settings.volume = self.player.volume();
         self.settings.balance = self.player.balance();
         self.settings.equalizer = *self.player.equalizer();

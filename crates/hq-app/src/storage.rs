@@ -5,7 +5,7 @@ use std::fs;
 use std::io::{self, Write};
 use std::path::{Path, PathBuf};
 
-use hq_core::Settings;
+use hq_core::{Session, Settings};
 
 /// File name of the settings inside the configuration directory.
 const SETTINGS_FILE: &str = "settings.toml";
@@ -14,6 +14,30 @@ const SETTINGS_FILE: &str = "settings.toml";
 pub fn settings_path() -> Option<PathBuf> {
     let dirs = directories::ProjectDirs::from("", "", "HQ Media Player")?;
     Some(dirs.config_dir().join(SETTINGS_FILE))
+}
+
+/// The session file, next to the settings.
+pub fn session_path(settings_path: &Path) -> PathBuf {
+    settings_path.with_file_name("session.toml")
+}
+
+/// Reads the saved playlist; a damaged file is set aside like the settings.
+pub fn load_session(path: &Path) -> Session {
+    let text = match fs::read_to_string(path) {
+        Ok(text) => text,
+        Err(error) => {
+            if error.kind() != io::ErrorKind::NotFound {
+                tracing::warn!(%error, "cannot read the session");
+                set_aside(path);
+            }
+            return Session::default();
+        }
+    };
+    Session::from_toml(&text).unwrap_or_else(|error| {
+        tracing::warn!(%error, "the session is damaged");
+        set_aside(path);
+        Session::default()
+    })
 }
 
 /// Where things that can be rebuilt are kept.
@@ -50,7 +74,19 @@ pub fn load_settings(path: &Path) -> Settings {
 /// # Errors
 /// Returns the underlying I/O or encoding error.
 pub fn save_settings(path: &Path, settings: &Settings) -> anyhow::Result<()> {
-    let text = settings.to_toml()?;
+    write_atomically(path, &settings.to_toml()?)
+}
+
+/// Writes the session like [`save_settings`] writes the settings.
+///
+/// # Errors
+/// Fails when the file cannot be written.
+pub fn save_session(path: &Path, session: &Session) -> anyhow::Result<()> {
+    write_atomically(path, &session.to_toml()?)
+}
+
+/// Writes beside the file and renames, so a crash leaves the old one intact.
+fn write_atomically(path: &Path, text: &str) -> anyhow::Result<()> {
     if let Some(parent) = path.parent() {
         fs::create_dir_all(parent)?;
     }
@@ -66,7 +102,7 @@ pub fn save_settings(path: &Path, settings: &Settings) -> anyhow::Result<()> {
 fn set_aside(path: &Path) {
     let backup = path.with_extension("toml.bak");
     if let Err(error) = fs::rename(path, &backup) {
-        tracing::warn!(%error, "cannot keep a copy of the damaged settings");
+        tracing::warn!(%error, "cannot keep a copy of the damaged file");
     }
 }
 
@@ -74,6 +110,20 @@ fn set_aside(path: &Path) {
 mod tests {
     use super::*;
     use hq_core::Volume;
+
+    #[test]
+    fn session_round_trips_and_damage_is_set_aside() {
+        let dir = tempfile::tempdir().unwrap();
+        let path = session_path(&dir.path().join("settings.toml"));
+        assert_eq!(load_session(&path), Session::default());
+        let tracks = vec!["a.flac".into()];
+        let session = Session::new(tracks, Some(0), std::time::Duration::from_secs(5));
+        save_session(&path, &session).unwrap();
+        assert_eq!(load_session(&path), session);
+        fs::write(&path, "[[[").unwrap();
+        assert_eq!(load_session(&path), Session::default());
+        assert!(dir.path().join("session.toml.bak").exists());
+    }
 
     #[test]
     fn saved_settings_load_again() {

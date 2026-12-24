@@ -173,3 +173,42 @@ fn play_after_stop_restarts_the_current_track() {
     player.command(PlayerCommand::Play);
     assert_eq!(loads(&player), [1, 2, 2]);
 }
+
+#[test]
+fn restoring_readies_the_saved_track_without_playing_it() {
+    let mut player = Player::new(FakeEngine::default());
+    let paths = (1..=3)
+        .map(|n| PathBuf::from(format!("{n}.flac")))
+        .collect();
+    let rows = player.restore(paths, Some(1), Duration::from_secs(42));
+    assert_eq!(rows.len(), 3);
+    assert_eq!(player.state(), PlaybackState::Paused);
+    let sent = player.engine.sent.borrow().clone();
+    assert!(sent.iter().any(|command| matches!(
+        command,
+        EngineCommand::Load { id: TrackId(2), start, autoplay: false, .. }
+            if *start == Duration::from_secs(42)
+    )));
+    report(&mut player, started(2));
+    assert_eq!(player.state(), PlaybackState::Paused);
+    assert_eq!(player.now_playing().map(|now| now.id), Some(TrackId(2)));
+}
+
+#[test]
+fn a_restored_track_that_is_gone_does_not_start_another() {
+    let mut player = Player::new(FakeEngine::default());
+    let paths = vec![PathBuf::from("gone.flac"), PathBuf::from("2.flac")];
+    player.restore(paths, Some(0), Duration::ZERO);
+    report(&mut player, failed(1));
+    assert_eq!(player.state(), PlaybackState::Stopped);
+    assert_eq!(loads(&player), [1]);
+}
+
+#[test]
+fn restoring_without_a_current_track_only_fills_the_list() {
+    let mut player = Player::new(FakeEngine::default());
+    player.restore(vec![PathBuf::from("1.flac")], Some(5), Duration::ZERO);
+    assert_eq!(player.playlist().len(), 1);
+    assert_eq!(player.state(), PlaybackState::Stopped);
+    assert!(loads(&player).is_empty());
+}
