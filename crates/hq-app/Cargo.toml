@@ -15,6 +15,7 @@ crossbeam-channel.workspace = true
 directories.workspace = true
 hq-audio.workspace = true
 hq-core.workspace = true
+hq-dsp.workspace = true
 pollster.workspace = true
 rfd.workspace = true
 serde.workspace = true

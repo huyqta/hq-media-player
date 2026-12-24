@@ -1,6 +1,8 @@
 //! Hand painted controls. Each takes data and returns what the user did; none
 //! keeps playback state.
 
+pub mod eq_band;
+pub mod eq_curve;
 pub mod lcd_display;
 pub mod playlist_table;
 pub mod slider;

@@ -10,7 +10,10 @@ pub mod track;
 pub mod units;
 
 pub use engine::{EngineCommand, EngineError, EngineEvent, PlaybackEngine};
-pub use equalizer::{EQ_BANDS, EQ_FREQUENCIES_HZ, EQ_MAX_GAIN_DB, EqPreset, EqualizerSettings};
+pub use equalizer::{
+    EQ_BANDS, EQ_FREQUENCIES_HZ, EQ_MAX_GAIN_DB, EqPreset, EqualizerSettings, PresetError,
+    save_preset,
+};
 pub use playback::{PlaybackState, PlayerCommand, PlayerEvent, StateInput};
 pub use playlist::{Playlist, PlaylistEntry, RepeatMode};
 pub use settings::{InterfaceSettings, Language, Settings, SettingsError};

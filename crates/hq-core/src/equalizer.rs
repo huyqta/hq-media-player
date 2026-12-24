@@ -5,6 +5,17 @@ use serde::{Deserialize, Serialize};
 
 use crate::units::Decibels;
 
+/// Why a preset could not be saved.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, thiserror::Error)]
+pub enum PresetError {
+    /// The name is empty or only spaces.
+    #[error("a preset needs a name")]
+    EmptyName,
+    /// Built-in presets cannot be replaced.
+    #[error("this name belongs to a built-in preset")]
+    BuiltinName,
+}
+
 /// Number of equalizer bands.
 pub const EQ_BANDS: usize = 10;
 
@@ -90,6 +101,34 @@ impl EqPreset {
     }
 }
 
+/// Adds a user preset to `saved`, replacing the one with the same name.
+///
+/// # Errors
+/// Fails when the name is empty or belongs to a built-in preset.
+pub fn save_preset(
+    saved: &mut Vec<EqPreset>,
+    name: &str,
+    bands: [Decibels; EQ_BANDS],
+) -> Result<(), PresetError> {
+    let name = name.trim();
+    if name.is_empty() {
+        return Err(PresetError::EmptyName);
+    }
+    let builtin = EqPreset::builtin();
+    if builtin.iter().any(|p| p.name.eq_ignore_ascii_case(name)) {
+        return Err(PresetError::BuiltinName);
+    }
+    let preset = EqPreset {
+        name: name.to_owned(),
+        bands: bands.map(limit),
+    };
+    match saved.iter_mut().find(|p| p.name == name) {
+        Some(existing) => *existing = preset,
+        None => saved.push(preset),
+    }
+    Ok(())
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;
@@ -106,6 +145,25 @@ mod tests {
         assert_eq!(clean.preamp, Decibels(EQ_MAX_GAIN_DB));
         assert_eq!(clean.bands[0], Decibels(0.0));
         assert_eq!(clean.bands[1], Decibels(-EQ_MAX_GAIN_DB));
+    }
+
+    #[test]
+    fn saving_replaces_by_name_and_protects_built_ins() {
+        let mut saved = Vec::new();
+        let mut bands = [Decibels(0.0); EQ_BANDS];
+        save_preset(&mut saved, " Mine ", bands).unwrap();
+        bands[0] = Decibels(3.0);
+        save_preset(&mut saved, "Mine", bands).unwrap();
+        assert_eq!(saved.len(), 1);
+        assert_eq!(saved[0].bands, bands);
+        assert_eq!(
+            save_preset(&mut saved, "  ", bands),
+            Err(PresetError::EmptyName)
+        );
+        assert_eq!(
+            save_preset(&mut saved, "rock", bands),
+            Err(PresetError::BuiltinName)
+        );
     }
 
     #[test]

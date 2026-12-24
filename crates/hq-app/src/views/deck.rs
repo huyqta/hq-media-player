@@ -143,8 +143,13 @@ fn levels<E: PlaybackEngine>(ui: &mut egui::Ui, player: &mut Player<E>, state: &
 fn panels(ui: &mut egui::Ui, state: &mut UiState) {
     let (skin, strings) = (&state.skin, state.strings);
     ui.spacing_mut().item_spacing.x = 3.0;
+    // Laid out right to left, so the last panel comes first.
     let shown = state.interface.show_playlist;
     if button(ui, skin, Face::Text("PL"), strings.playlist, shown).clicked() {
         state.interface.show_playlist = !shown;
+    }
+    let shown = state.interface.show_equalizer;
+    if button(ui, skin, Face::Text("EQ"), strings.equalizer, shown).clicked() {
+        state.interface.show_equalizer = !shown;
     }
 }

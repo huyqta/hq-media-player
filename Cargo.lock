@@ -1820,6 +1820,7 @@ dependencies = [
  "eframe",
  "hq-audio",
  "hq-core",
+ "hq-dsp",
  "pollster 0.4.0",
  "rfd",
  "serde",
