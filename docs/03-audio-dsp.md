@@ -2,6 +2,13 @@
 
 Bên trong app chỉ có một định dạng: `f32` xen kẽ, 2 kênh, theo tần số lấy mẫu của thiết bị. Nguồn mono nhân đôi; nguồn 5.1 trộn xuống theo hệ số ITU-R BS.775. Chuyển sang kiểu mẫu của thiết bị ở bước cuối cùng.
 
+### Hạn chế đã biết của symphonia 0.6.1
+
+- AAC trong MP4/M4A: symphonia không cắt phần đệm của bộ mã hóa (khoảng 1024 đến 2112 khung ở đầu và cuối), nên đầu ra dài hơn nguồn một chút và chưa liền mạch tuyệt đối.
+- WAV: tag trong chunk `INFO` bị bỏ qua; M2 đọc tag bằng `lofty`.
+- MP4: sau khi đọc hết file, reader không trả thêm gói dù đã tua lại, nên `hq-audio` mở lại file trước khi tua.
+- Opus trong Ogg: mốc thời gian gói còn tính cả pre-skip; `hq-audio` trừ đi khi tua.
+
 ## Vòng đời stream
 
 - Mở thiết bị mặc định theo `default_output_config()`. Resample mọi bài về tần số đó; bỏ qua resample khi đã trùng.

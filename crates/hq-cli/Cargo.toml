@@ -6,6 +6,8 @@ rust-version.workspace = true
 publish.workspace = true
 
 [dependencies]
+hq-audio.workspace = true
+hq-core.workspace = true
 
 [lints]
 workspace = true
