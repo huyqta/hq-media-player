@@ -406,6 +406,10 @@ impl EngineCore {
                 });
                 self.marks.push_front(mark);
                 self.set_transport(Transport::Starting { autoplay });
+                // Nothing will be heard yet, so there is nothing to wait for.
+                if !autoplay {
+                    self.announce_front();
+                }
             }
             Err(error) => {
                 self.set_transport(Transport::Idle);
