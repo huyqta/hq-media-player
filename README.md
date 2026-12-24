@@ -2,7 +2,15 @@
 
 Trình phát nhạc và video cho Windows và macOS, viết bằng Rust, lấy cảm hứng từ tinh thần của các trình phát kinh điển cuối thập niên 90: cửa sổ gọn, equalizer thật, spectrum và waveform chuyển động.
 
-**Trạng thái:** mới có tài liệu thiết kế, chưa có code.
+**Trạng thái:** đang làm mốc M1 (nghe nhạc offline).
+
+## Build
+
+Cần [rustup](https://rustup.rs) (tự cài đúng phiên bản trong `rust-toolchain.toml`), trình biên dịch C và CMake. Linux cần thêm `libasound2-dev libwayland-dev libxkbcommon-dev libdbus-1-dev pkg-config`.
+
+```sh
+cargo run --release -p hq-app
+```
 
 | Tài liệu | Nội dung |
 |---|---|
