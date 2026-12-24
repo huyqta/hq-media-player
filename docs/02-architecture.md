@@ -105,11 +105,14 @@ pub enum PlaybackState { Stopped, Loading, Playing, Paused }
 pub trait PlaybackEngine {
     fn send(&self, command: EngineCommand) -> Result<(), EngineError>;
     fn try_recv(&self) -> Option<EngineEvent>;
+    /// Position within the audible track, read from an atomic.
+    fn position(&self) -> Duration;
 }
 ```
 
 - Lệnh và sự kiện đi qua `crossbeam-channel`. Engine gọi callback `wake` do UI cung cấp (`egui::Context::request_repaint`) sau mỗi sự kiện quan trọng.
-- Vị trí phát lấy từ biến atomic mỗi khung hình, không gửi thành sự kiện dày đặc.
+- Vị trí phát lấy từ biến atomic mỗi khung hình (`PlaybackEngine::position`), không gửi thành sự kiện dày đặc.
+- `EngineCommand::SetNext` cho engine biết trước bài kế tiếp để phát liền mạch; `Player` gửi lại mỗi khi playlist đổi.
 - `Playlist` là cấu trúc thuần trong `hq-core`: thứ tự xáo trộn tính trước bằng hạt giống truyền vào, nên test được và "bài trước" quay về đúng bài vừa nghe.
 
 ## Pattern dùng ở đâu
