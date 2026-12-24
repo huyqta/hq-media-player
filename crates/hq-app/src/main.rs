@@ -5,13 +5,24 @@
 #![cfg_attr(not(debug_assertions), windows_subsystem = "windows")]
 
 mod app;
+mod format;
+mod loader;
+mod player;
+mod skin;
 mod storage;
+mod strings;
+mod theme;
+mod views;
+mod widgets;
+mod window_fit;
+
+use std::path::PathBuf;
 
 use eframe::egui;
 
 const APP_TITLE: &str = "HQ Media Player";
-const DEFAULT_WINDOW_SIZE: [f32; 2] = [640.0, 480.0];
-const MIN_WINDOW_SIZE: [f32; 2] = [480.0, 160.0];
+const DEFAULT_WINDOW_SIZE: [f32; 2] = [640.0, 520.0];
+const MIN_WINDOW_SIZE: [f32; 2] = [600.0, 180.0];
 
 fn main() -> anyhow::Result<()> {
     tracing_subscriber::fmt().init();
@@ -22,17 +33,36 @@ fn main() -> anyhow::Result<()> {
         .map(storage::load_settings)
         .unwrap_or_default();
 
+    // Files and folders named on the command line are opened at once.
+    let files = std::env::args_os().skip(1).map(PathBuf::from).collect();
+
+    let mut viewport = egui::ViewportBuilder::default()
+        .with_title(APP_TITLE)
+        .with_app_id("hq-media-player")
+        .with_inner_size(DEFAULT_WINDOW_SIZE)
+        .with_min_inner_size(MIN_WINDOW_SIZE);
+    if !settings.interface.system_title_bar {
+        viewport = if cfg!(target_os = "macos") {
+            // Keeps the system buttons and window snapping.
+            viewport
+                .with_fullsize_content_view(true)
+                .with_titlebar_shown(false)
+                .with_title_shown(false)
+        } else {
+            viewport.with_decorations(false)
+        };
+    }
     let options = eframe::NativeOptions {
-        viewport: egui::ViewportBuilder::default()
-            .with_title(APP_TITLE)
-            .with_inner_size(DEFAULT_WINDOW_SIZE)
-            .with_min_inner_size(MIN_WINDOW_SIZE),
+        viewport,
         ..Default::default()
     };
     eframe::run_native(
         APP_TITLE,
         options,
-        Box::new(|_cc| Ok(Box::new(app::PlayerApp::new(settings, settings_path)))),
+        Box::new(|creation| {
+            let app = app::PlayerApp::new(&creation.egui_ctx, settings, settings_path, files)?;
+            Ok(Box::new(app))
+        }),
     )
     // eframe's error is not `Send + Sync`, so only its message is kept.
     .map_err(|error| anyhow::anyhow!("cannot start the user interface: {error}"))

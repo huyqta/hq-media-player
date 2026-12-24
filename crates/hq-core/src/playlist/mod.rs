@@ -241,11 +241,12 @@ impl Playlist {
     }
 
     /// The track that follows when the current one plays to its end, without
-    /// moving there. Used to prepare gapless playback.
+    /// moving there. Used to prepare gapless playback. Rows marked as failed
+    /// are passed over.
     #[must_use]
     pub fn upcoming(&self) -> Option<TrackId> {
         match (self.repeat, self.cursor) {
-            (RepeatMode::One, Cursor::At(id)) => Some(id),
+            (RepeatMode::One, Cursor::At(id)) if !self.has_failed(id) => Some(id),
             _ => self.following(),
         }
     }
@@ -290,11 +291,20 @@ impl Playlist {
             Cursor::At(id) => position(&self.order, id)? + 1,
             Cursor::Gap(index) => index,
         };
-        self.order.get(slot).copied().or_else(|| {
-            (self.repeat == RepeatMode::All)
-                .then(|| self.order.first().copied())
-                .flatten()
-        })
+        let ahead = self.order.iter().skip(slot);
+        let wrapped = self
+            .order
+            .iter()
+            .take(slot)
+            .filter(|_| self.repeat == RepeatMode::All);
+        ahead
+            .chain(wrapped)
+            .copied()
+            .find(|&id| !self.has_failed(id))
+    }
+
+    fn has_failed(&self, id: TrackId) -> bool {
+        self.get(id).is_some_and(|entry| entry.failed)
     }
 
     /// Without shuffle the play order mirrors what the user sees.

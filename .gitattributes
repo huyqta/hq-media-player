@@ -8,3 +8,5 @@
 *.aiff binary
 *.wav binary
 *.ttf binary
+
+*.otf binary

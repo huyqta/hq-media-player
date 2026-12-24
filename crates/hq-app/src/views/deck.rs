@@ -1,0 +1,150 @@
+//! Display, seek bar and transport controls.
+
+use std::time::Duration;
+
+use eframe::egui;
+use hq_core::{Balance, PlaybackEngine, PlaybackState, PlayerCommand, Volume};
+
+use crate::app::UiState;
+use crate::format;
+use crate::player::Player;
+use crate::widgets::lcd_display::{Display, lcd};
+use crate::widgets::slider::{Slider, slider};
+use crate::widgets::transport_button::{Face, button};
+
+pub fn deck<E: PlaybackEngine>(ui: &mut egui::Ui, player: &mut Player<E>, state: &mut UiState) {
+    display(ui, player, state);
+    seek_bar(ui, player, state);
+    ui.horizontal(|ui| {
+        transport(ui, player, state);
+        ui.add_space(8.0);
+        levels(ui, player, state);
+        ui.with_layout(egui::Layout::right_to_left(egui::Align::Center), |ui| {
+            panels(ui, state);
+        });
+    });
+}
+
+fn display<E: PlaybackEngine>(ui: &mut egui::Ui, player: &Player<E>, state: &UiState) {
+    let strings = state.strings;
+    let now = player.now_playing();
+    let title = match (player.state(), now) {
+        (PlaybackState::Loading, _) => strings.loading,
+        (_, Some(now)) => &now.title,
+        (_, None) => "HQ Media Player",
+    };
+    let technical = now.map(|now| format::technical(&now.info, strings));
+    let detail = state.notice.as_deref().or(technical.as_deref());
+    let playing = player.state() == PlaybackState::Playing;
+    let clock = (playing && !state.interface.reduce_motion).then(|| ui.input(|i| i.time));
+    let view = Display {
+        time: &format::duration(player.position()),
+        title,
+        detail: detail.unwrap_or_default(),
+        alert: state.notice.is_some(),
+        clock,
+    };
+    let width = ui.available_width();
+    lcd(ui, &state.skin, &view, width);
+}
+
+fn seek_bar<E: PlaybackEngine>(ui: &mut egui::Ui, player: &mut Player<E>, state: &mut UiState) {
+    let length = player
+        .now_playing()
+        .and_then(|now| now.info.duration)
+        .unwrap_or(Duration::ZERO);
+    let seconds = length.as_secs_f32().max(0.001);
+    let position = player.position().as_secs_f32();
+    let options = Slider {
+        label: state.strings.position,
+        min: 0.0,
+        max: seconds,
+        default: 0.0,
+        width: ui.available_width(),
+        centered: false,
+    };
+    // While dragging, only the knob moves; the jump happens on release.
+    let shown = state.seek_preview.unwrap_or(position);
+    let changed = slider(ui, &state.skin, shown, &options);
+    let dragging = ui.input(|input| input.pointer.primary_down());
+    if let Some(target) = changed {
+        state.seek_preview = Some(target);
+    }
+    if !dragging
+        && let Some(target) = state.seek_preview.take()
+        && !length.is_zero()
+    {
+        let target = Duration::from_secs_f32(target.clamp(0.0, seconds));
+        player.command(PlayerCommand::Seek(target));
+    }
+}
+
+fn transport<E: PlaybackEngine>(ui: &mut egui::Ui, player: &mut Player<E>, state: &mut UiState) {
+    let (skin, strings) = (&state.skin, state.strings);
+    ui.spacing_mut().item_spacing.x = 3.0;
+    let status = player.state();
+    if button(ui, skin, Face::Previous, strings.previous, false).clicked() {
+        player.command(PlayerCommand::Previous);
+    }
+    let playing = status == PlaybackState::Playing;
+    if button(ui, skin, Face::Play, strings.play, playing).clicked() {
+        player.command(PlayerCommand::Play);
+    }
+    let paused = status == PlaybackState::Paused;
+    if button(ui, skin, Face::Pause, strings.pause, paused).clicked() {
+        player.command(if paused {
+            PlayerCommand::Play
+        } else {
+            PlayerCommand::Pause
+        });
+    }
+    if button(ui, skin, Face::Stop, strings.stop, false).clicked() {
+        player.command(PlayerCommand::Stop);
+    }
+    if button(ui, skin, Face::Next, strings.next, false).clicked() {
+        player.command(PlayerCommand::Next);
+    }
+    if button(ui, skin, Face::Eject, strings.open, false).clicked() {
+        state.open_requested = true;
+    }
+}
+
+fn levels<E: PlaybackEngine>(ui: &mut egui::Ui, player: &mut Player<E>, state: &UiState) {
+    let skin = &state.skin;
+    ui.label("VOL");
+    let volume = Slider {
+        label: state.strings.volume,
+        min: 0.0,
+        max: 1.0,
+        default: Volume::default().get(),
+        width: 100.0,
+        centered: false,
+    };
+    if let Some(value) = slider(ui, skin, player.volume().get(), &volume) {
+        player.command(PlayerCommand::SetVolume(Volume::new(value)));
+    }
+    ui.label("BAL");
+    let balance = Slider {
+        label: state.strings.balance,
+        min: -1.0,
+        max: 1.0,
+        default: 0.0,
+        width: 70.0,
+        centered: true,
+    };
+    if let Some(value) = slider(ui, skin, player.balance().get(), &balance) {
+        // Snaps to the centre, which is hard to hit exactly.
+        let value = if value.abs() < 0.08 { 0.0 } else { value };
+        player.command(PlayerCommand::SetBalance(Balance::new(value)));
+    }
+}
+
+/// Toggles of the optional panels, laid out from the right.
+fn panels(ui: &mut egui::Ui, state: &mut UiState) {
+    let (skin, strings) = (&state.skin, state.strings);
+    ui.spacing_mut().item_spacing.x = 3.0;
+    let shown = state.interface.show_playlist;
+    if button(ui, skin, Face::Text("PL"), strings.playlist, shown).clicked() {
+        state.interface.show_playlist = !shown;
+    }
+}

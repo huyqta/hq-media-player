@@ -13,6 +13,6 @@ pub use engine::{EngineCommand, EngineError, EngineEvent, PlaybackEngine};
 pub use equalizer::{EQ_BANDS, EQ_FREQUENCIES_HZ, EQ_MAX_GAIN_DB, EqPreset, EqualizerSettings};
 pub use playback::{PlaybackState, PlayerCommand, PlayerEvent, StateInput};
 pub use playlist::{Playlist, PlaylistEntry, RepeatMode};
-pub use settings::{Settings, SettingsError};
+pub use settings::{InterfaceSettings, Language, Settings, SettingsError};
 pub use track::{MediaSource, TrackInfo};
 pub use units::{Balance, Decibels, TrackId, Volume};
