@@ -7,10 +7,12 @@
 pub mod biquad;
 pub mod eq;
 pub mod limiter;
+pub mod ramp;
 
 pub use biquad::{Biquad, BiquadCoefficients};
 pub use eq::{EqCoefficients, Equalizer};
 pub use limiter::Limiter;
+pub use ramp::GainRamp;
 
 /// Number of interleaved channels processed by this crate.
 pub const CHANNELS: usize = 2;
