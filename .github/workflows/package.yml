@@ -1,0 +1,74 @@
+# Unsigned builds for trying out. Download them from the run's "Artifacts".
+name: Package
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: package-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  windows:
+    runs-on: windows-latest
+    env:
+      CARGO_TERM_COLOR: always
+      # The program must run on a PC without the Visual C++ runtime installed.
+      RUSTFLAGS: -C target-feature=+crt-static
+    steps:
+      - uses: actions/checkout@v5
+      - run: rustup toolchain install
+      - uses: Swatinem/rust-cache@v2
+      - run: cargo build --release --package hq-app --target x86_64-pc-windows-msvc
+      - name: Collect
+        shell: pwsh
+        run: |
+          New-Item -ItemType Directory -Force dist | Out-Null
+          Copy-Item target/x86_64-pc-windows-msvc/release/hq-media-player.exe dist/
+      - name: Start it once
+        shell: pwsh
+        run: ./packaging/windows/smoke.ps1 -Program dist/hq-media-player.exe -Screenshot screen.png
+      - uses: actions/upload-artifact@v4
+        with:
+          name: hq-media-player-windows-x64
+          path: dist/hq-media-player.exe
+          if-no-files-found: error
+      - uses: actions/upload-artifact@v4
+        with:
+          name: screenshot-windows
+          path: screen.png
+          if-no-files-found: ignore
+
+  macos:
+    runs-on: macos-latest
+    env:
+      CARGO_TERM_COLOR: always
+    steps:
+      - uses: actions/checkout@v5
+      - run: rustup toolchain install
+      - uses: Swatinem/rust-cache@v2
+      - run: ./packaging/macos/bundle.sh
+      - name: Start it once
+        run: |
+          "dist/HQ Media Player.app/Contents/MacOS/hq-media-player" &
+          pid=$!
+          sleep 15
+          kill -0 "$pid"
+          screencapture -x screen.png || echo "no screenshot"
+          kill "$pid"
+      - uses: actions/upload-artifact@v4
+        with:
+          name: hq-media-player-macos-universal
+          path: dist/hq-media-player-macos.zip
+          if-no-files-found: error
+      - uses: actions/upload-artifact@v4
+        with:
+          name: screenshot-macos
+          path: screen.png
+          if-no-files-found: ignore
