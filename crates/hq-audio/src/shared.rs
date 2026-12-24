@@ -22,8 +22,9 @@ pub struct StreamState {
 
 impl StreamState {
     /// Reports that the output device is gone.
-    pub fn set_device_lost(&self) {
-        self.device_lost.store(true, Ordering::Release);
+    /// Returns `true` the first time, so a repeating failure is reported once.
+    pub fn set_device_lost(&self) -> bool {
+        !self.device_lost.swap(true, Ordering::AcqRel)
     }
 }
 

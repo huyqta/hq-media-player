@@ -137,7 +137,7 @@ Không thêm pattern khi chưa có vấn đề cần nó.
 | Settings hỏng | Đổi tên thành `.bak`, dùng mặc định |
 | SQLite hỏng | Tương tự; vẫn phát được file |
 
-cpal 0.18 phân biệt `DeviceChanged` (stream vẫn sống) với `DeviceNotAvailable` (phải dựng lại). Xử lý riêng từng loại.
+cpal 0.18 phân biệt `DeviceChanged` (stream vẫn sống), `StreamInvalidated` và `DeviceNotAvailable` (phải dựng lại). Cả ba đều dẫn tới tạm dừng và chỉ mở thiết bị mới khi người dùng bấm phát: trên macOS, `DeviceChanged` nghĩa là stream đã tự chuyển sang thiết bị khác (ví dụ loa ngoài sau khi rút tai nghe), còn WASAPI báo việc đổi thiết bị mặc định bằng `StreamInvalidated`. Đổi lại, chủ động đổi thiết bị mặc định hay cắm tai nghe cũng làm nhạc tạm dừng.
 
 ## Dữ liệu trên đĩa
 
