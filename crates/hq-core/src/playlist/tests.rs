@@ -149,3 +149,16 @@ fn tags_replace_the_file_name() {
     assert_eq!((entry.title.as_str(), entry.failed), ("Tên", false));
     assert_eq!(entry.duration, info.duration);
 }
+
+#[test]
+fn failed_rows_are_skipped_until_none_is_left() {
+    let mut playlist = list(3);
+    playlist.set_repeat(RepeatMode::All);
+    playlist.mark_failed(TrackId(2));
+    assert_eq!(play_through(&mut playlist, 4), [1, 3, 1, 3]);
+    playlist.mark_failed(TrackId(1));
+    playlist.mark_failed(TrackId(3));
+    assert_eq!(playlist.advance(), None);
+    playlist.set_repeat(RepeatMode::One);
+    assert_eq!(playlist.advance(), None);
+}

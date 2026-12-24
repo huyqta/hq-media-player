@@ -1,0 +1,19 @@
+# The default skin. Copy this folder into the "skins" folder of the settings
+# directory to make your own; missing entries are taken from this file.
+version = 1
+name = "Graphite"
+corner_radius = 3
+border_width = 1
+
+[colors]
+chassis      = "#23262B"
+chassis_high = "#3A3F47"
+chassis_low  = "#121417"
+text         = "#D5D9DF"
+text_dim     = "#8A909A"
+lcd_bg       = "#0A1210"
+lcd_text     = "#5CF2B0"
+lcd_dim      = "#1E4A3A"
+accent       = "#FF9F2E"
+error        = "#FF5A36"
+spectrum     = ["#2FD98B", "#E8D44D", "#FF5A36"]

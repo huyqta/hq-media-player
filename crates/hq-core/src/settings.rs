@@ -42,6 +42,52 @@ pub struct Settings {
     pub equalizer: EqualizerSettings,
     /// Presets saved by the user.
     pub presets: Vec<EqPreset>,
+    /// How the window looks.
+    pub interface: InterfaceSettings,
+}
+
+/// Language of the user interface.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Default, Serialize, Deserialize)]
+pub enum Language {
+    /// Vietnamese.
+    #[default]
+    #[serde(rename = "vi")]
+    Vietnamese,
+    /// English.
+    #[serde(rename = "en")]
+    English,
+}
+
+/// Preferences about the window itself.
+#[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
+#[serde(default)]
+pub struct InterfaceSettings {
+    /// Language of all labels.
+    pub language: Language,
+    /// Folder name of a skin in the configuration directory; `None` is the
+    /// built-in one.
+    pub skin: Option<String>,
+    /// Whether the equalizer panel is shown.
+    pub show_equalizer: bool,
+    /// Whether the playlist panel is shown.
+    pub show_playlist: bool,
+    /// No scrolling text or glow.
+    pub reduce_motion: bool,
+    /// Use the title bar of the operating system instead of the drawn one.
+    pub system_title_bar: bool,
+}
+
+impl Default for InterfaceSettings {
+    fn default() -> Self {
+        Self {
+            language: Language::default(),
+            skin: None,
+            show_equalizer: true,
+            show_playlist: true,
+            reduce_motion: false,
+            system_title_bar: false,
+        }
+    }
 }
 
 impl Default for Settings {
@@ -54,6 +100,7 @@ impl Default for Settings {
             shuffle: false,
             equalizer: EqualizerSettings::default(),
             presets: Vec::new(),
+            interface: InterfaceSettings::default(),
         }
     }
 }
