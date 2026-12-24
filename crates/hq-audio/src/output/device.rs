@@ -92,8 +92,10 @@ where
         // the new one, such as the speakers after headphones were unplugged,
         // so pause and let the user decide.
         _ => {
-            tracing::warn!(%error, "output device changed or failed");
-            state.set_device_lost();
+            // A broken device repeats its error until the stream is dropped.
+            if state.set_device_lost() {
+                tracing::warn!(%error, "output device changed or failed");
+            }
         }
     };
     device
