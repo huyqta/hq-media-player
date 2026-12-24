@@ -85,12 +85,14 @@ where
         }
     };
     let errors = move |error: cpal::Error| match error.kind() {
-        // The stream keeps running through these.
-        ErrorKind::DeviceChanged | ErrorKind::RealtimeDenied | ErrorKind::Xrun => {
+        ErrorKind::RealtimeDenied | ErrorKind::Xrun => {
             tracing::debug!(%error, "output stream notice");
         }
+        // Includes a change of the default device. macOS would carry on through
+        // the new one, such as the speakers after headphones were unplugged,
+        // so pause and let the user decide.
         _ => {
-            tracing::warn!(%error, "output stream failed");
+            tracing::warn!(%error, "output device changed or failed");
             state.set_device_lost();
         }
     };
