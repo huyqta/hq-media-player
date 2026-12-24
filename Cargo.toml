@@ -13,6 +13,7 @@ publish = false
 hq-audio = { path = "crates/hq-audio" }
 hq-core = { path = "crates/hq-core" }
 hq-dsp = { path = "crates/hq-dsp" }
+hq-library = { path = "crates/hq-library" }
 
 anyhow = "1.0"
 triple_buffer = "9.0.1"

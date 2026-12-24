@@ -12,6 +12,7 @@ pub mod limiter;
 pub mod ramp;
 pub mod scope;
 pub mod spectrum;
+pub mod waveform;
 
 pub use ballistics::Bar;
 pub use biquad::{Biquad, BiquadCoefficients};

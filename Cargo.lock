@@ -1821,6 +1821,7 @@ dependencies = [
  "hq-audio",
  "hq-core",
  "hq-dsp",
+ "hq-library",
  "pollster 0.4.0",
  "rfd",
  "serde",
@@ -1880,6 +1881,11 @@ dependencies = [
 [[package]]
 name = "hq-library"
 version = "0.1.0"
+dependencies = [
+ "hq-dsp",
+ "tempfile",
+ "thiserror 2.0.24",
+]
 
 [[package]]
 name = "icu_collections"

@@ -8,8 +8,11 @@ use hq_audio::AudioEngine;
 use hq_audio::output::CpalOutput;
 use hq_audio::shared::AnalysisTap;
 use hq_core::{
-    EqPreset, InterfaceSettings, PlaybackState, PlayerCommand, PlayerEvent, Settings, TrackId,
+    EqPreset, InterfaceSettings, MediaSource, PlaybackState, PlayerCommand, PlayerEvent, Settings,
+    TrackId,
 };
+
+use hq_library::WaveformCache;
 
 use crate::loader::{Loaded, Loader};
 use crate::player::Player;
@@ -17,6 +20,7 @@ use crate::skin::Skin;
 use crate::strings::{self, Strings};
 use crate::views::equalizer::EqualizerView;
 use crate::views::visualizer::VisualizerView;
+use crate::waveform::{Waveform, WaveformWorker};
 use crate::widgets::title_bar;
 use crate::window_fit::WindowFit;
 use crate::{storage, theme, views};
@@ -36,6 +40,8 @@ pub struct UiState {
     pub presets: Vec<EqPreset>,
     pub equalizer: EqualizerView,
     pub visualizer: VisualizerView,
+    /// Of the track being heard.
+    pub waveform: Option<Waveform>,
 }
 
 /// Sample rate assumed for the response curve until a device is open.
@@ -51,6 +57,7 @@ pub struct PlayerApp {
     window_fit: WindowFit,
     /// What is being heard, for the displays.
     tap: Arc<AnalysisTap>,
+    waveforms: WaveformWorker,
 }
 
 /// A seed that differs between runs; nothing depends on its quality.
@@ -109,7 +116,11 @@ impl PlayerApp {
             presets: settings.presets.clone(),
             equalizer: EqualizerView::default(),
             visualizer: VisualizerView::default(),
+            waveform: None,
         };
+        let cache =
+            storage::cache_folder().map(|folder| WaveformCache::new(folder.join("waveforms")));
+        let waveforms = WaveformWorker::new(context.clone(), cache);
         Ok(Self {
             player,
             loader,
@@ -118,6 +129,7 @@ impl PlayerApp {
             settings_path,
             window_fit: WindowFit::default(),
             tap,
+            waveforms,
         })
     }
 
@@ -151,9 +163,19 @@ impl PlayerApp {
                     self.ui.notice = Some(format!("{}: {name}", self.ui.strings.cannot_play));
                 }
                 PlayerEvent::StateChanged(PlaybackState::Playing) => self.ui.notice = None,
+                PlayerEvent::TrackChanged { id, .. } => self.request_waveform(id),
                 _ => {}
             }
         }
+    }
+
+    fn request_waveform(&mut self, id: TrackId) {
+        let Some(entry) = self.player.playlist().get(id) else {
+            return;
+        };
+        let MediaSource::File(path) = &entry.source;
+        self.ui.waveform = None;
+        self.waveforms.request(path.clone());
     }
 
     fn take_dropped_files(&mut self, context: &egui::Context) {
@@ -197,6 +219,12 @@ fn load_skin(name: Option<&str>, settings_path: Option<&Path>) -> Skin {
 impl eframe::App for PlayerApp {
     fn logic(&mut self, context: &egui::Context, _frame: &mut eframe::Frame) {
         self.receive();
+        if let Some(waveform) = self.waveforms.latest() {
+            self.ui.waveform = Some(waveform);
+        }
+        if self.player.now_playing().is_none() {
+            self.ui.waveform = None;
+        }
         self.take_dropped_files(context);
         self.handle_keys(context);
         if std::mem::take(&mut self.ui.open_requested) {
