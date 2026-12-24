@@ -10,14 +10,22 @@ publish = false
 
 # Versions are pinned here once; crates refer to them with `workspace = true`.
 [workspace.dependencies]
+hq-audio = { path = "crates/hq-audio" }
 hq-core = { path = "crates/hq-core" }
+hq-dsp = { path = "crates/hq-dsp" }
 
 anyhow = "1.0"
 criterion = "0.8"
 directories = "6.0"
 eframe = "0.38.1"
 proptest = "1"
+rubato = "5.1.1"
 serde = { version = "1.0", features = ["derive"] }
+symphonia = { version = "0.6.1", default-features = false, features = [
+    "aac", "adpcm", "aiff", "alac", "flac", "id3v1", "id3v2", "isomp4", "mkv",
+    "mp3", "ogg", "opt-simd", "pcm", "vorbis", "wav",
+] }
+symphonia-adapter-libopus = "0.3.0"
 tempfile = "3"
 thiserror = "2.0"
 toml = "0.9"
