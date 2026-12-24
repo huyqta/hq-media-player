@@ -11,9 +11,14 @@ path = "src/main.rs"
 
 [dependencies]
 anyhow.workspace = true
+directories.workspace = true
+hq-core.workspace = true
 eframe.workspace = true
 tracing.workspace = true
 tracing-subscriber.workspace = true
+
+[dev-dependencies]
+tempfile.workspace = true
 
 [lints]
 workspace = true
