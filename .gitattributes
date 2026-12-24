@@ -1,0 +1,10 @@
+# Line endings must match on every OS so that fmt and fixtures behave alike.
+* text=auto eol=lf
+*.flac binary
+*.mp3 binary
+*.m4a binary
+*.ogg binary
+*.opus binary
+*.aiff binary
+*.wav binary
+*.ttf binary
