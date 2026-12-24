@@ -73,6 +73,22 @@ fn the_title_changes_when_the_next_track_is_heard() {
 }
 
 #[test]
+fn tracks_heard_between_two_rounds_are_all_announced_in_order() {
+    let dir = tempfile::tempdir().unwrap();
+    // Both fit in the ring, so the device can swallow them in one gulp.
+    let path = write_wav(dir.path(), "a.wav", &sine(0, RATE as usize / 20));
+    let mut rig = Rig::new();
+    rig.load(1, &path);
+    set_next(&mut rig, 2, &path);
+    rig.core.tick();
+    let _ = rig.device.pull(RATE as usize);
+    rig.core.tick();
+    let events = rig.events();
+    assert_eq!(started(&events), [1, 2], "{events:?}");
+    assert!(matches!(events.last(), Some(EngineEvent::Finished)));
+}
+
+#[test]
 fn a_broken_next_track_is_reported_and_the_current_one_finishes() {
     let dir = tempfile::tempdir().unwrap();
     let mut rig = Rig::new();

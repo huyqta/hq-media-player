@@ -499,6 +499,12 @@ impl EngineCore {
 
     /// Fills the ring as far as it goes.
     fn feed(&mut self) {
+        // At most one ring length per round: a device that drains as fast as
+        // the file is decoded must not keep the thread from its commands.
+        let mut budget = self
+            .link
+            .as_ref()
+            .map_or(0, |link| link.ring.buffer().capacity());
         loop {
             if self.consumed == self.buffer.len() && !self.decode_more() {
                 return;
@@ -517,6 +523,10 @@ impl EngineCore {
             let pushed = pushed.len();
             self.consumed += pushed;
             self.written += (pushed / CHANNELS) as u64;
+            budget = budget.saturating_sub(pushed);
+            if budget == 0 {
+                return;
+            }
         }
     }
 
@@ -639,26 +649,39 @@ impl EngineCore {
         };
         let played = link.played();
         let sample_rate = link.sample_rate;
-        // Forget tracks that have been heard completely.
+        // Forget tracks that have been heard completely. A short one can come
+        // and go between two rounds and still has to be announced.
         while self.marks.get(1).is_some_and(|mark| played > mark.at) {
+            self.announce_front();
             self.marks.pop_front();
         }
         let paused = self.transport == Transport::Paused;
-        let Some(mark) = self.marks.front_mut() else {
+        let Some(mark) = self.marks.front() else {
             return;
         };
         let into = played.saturating_sub(mark.at);
         let seconds = into as f64 / f64::from(sample_rate);
         self.shared
             .set_position(mark.base + Duration::from_secs_f64(seconds));
-        if !mark.announced && (into > 0 || paused) {
-            mark.announced = true;
-            let event = EngineEvent::TrackStarted {
-                id: mark.id,
-                info: mark.info.clone(),
-            };
-            self.emit(event);
+        if into > 0 || paused {
+            self.announce_front();
         }
+    }
+
+    /// Reports the oldest track in the ring as started, once.
+    fn announce_front(&mut self) {
+        let Some(mark) = self.marks.front_mut() else {
+            return;
+        };
+        if mark.announced {
+            return;
+        }
+        mark.announced = true;
+        let event = EngineEvent::TrackStarted {
+            id: mark.id,
+            info: mark.info.clone(),
+        };
+        self.emit(event);
     }
 
     fn finish_when_drained(&mut self) {
@@ -670,8 +693,13 @@ impl EngineCore {
                 .as_ref()
                 .is_some_and(|link| link.played() >= self.written);
         if drained && self.transport == Transport::Playing {
+            // The device may have played more since the last report.
+            self.report();
+            while !self.marks.is_empty() {
+                self.announce_front();
+                self.marks.pop_front();
+            }
             self.set_transport(Transport::Idle);
-            self.marks.clear();
             self.emit(EngineEvent::Finished);
         }
     }
