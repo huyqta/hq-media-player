@@ -89,6 +89,25 @@ fn tracks_heard_between_two_rounds_are_all_announced_in_order() {
 }
 
 #[test]
+fn a_track_loaded_paused_is_announced_even_if_the_device_fails_at_once() {
+    let dir = tempfile::tempdir().unwrap();
+    let path = write_wav(dir.path(), "a.wav", &sine(0, RATE as usize));
+    let mut rig = Rig::new();
+    rig.send(EngineCommand::Load {
+        id: TrackId(1),
+        source: MediaSource::File(path),
+        start: Duration::from_millis(500),
+        autoplay: false,
+    });
+    rig.device.unplug();
+    rig.core.tick();
+    let events = rig.events();
+    assert_eq!(started(&events), [1], "{events:?}");
+    assert!(!events.contains(&EngineEvent::DeviceLost));
+    assert_eq!(rig.shared.position(), Duration::from_millis(500));
+}
+
+#[test]
 fn a_broken_next_track_is_reported_and_the_current_one_finishes() {
     let dir = tempfile::tempdir().unwrap();
     let mut rig = Rig::new();
