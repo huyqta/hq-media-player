@@ -12,6 +12,9 @@ pub enum Error {
     /// The content is damaged beyond recovery.
     #[error("damaged file: {0}")]
     Corrupt(String),
+    /// The output device is missing or refused the stream.
+    #[error("audio output: {0}")]
+    Device(String),
     /// The sample rate conversion could not be set up or run.
     #[error("cannot resample: {0}")]
     Resample(String),

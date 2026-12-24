@@ -15,6 +15,11 @@ hq-core = { path = "crates/hq-core" }
 hq-dsp = { path = "crates/hq-dsp" }
 
 anyhow = "1.0"
+triple_buffer = "9.0.1"
+rtrb = "0.4.1"
+crossbeam-channel = "0.5"
+cpal = "0.18.2"
+assert_no_alloc = "1.1"
 criterion = "0.8"
 directories = "6.0"
 eframe = "0.38.1"
