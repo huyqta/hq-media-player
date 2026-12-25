@@ -13,7 +13,7 @@ cargo test --workspace
 cargo doc --workspace --no-deps
 ```
 
-CI chạy thêm trên máy Windows và macOS. PR chỉ xong khi CI xanh trên cả hai.
+CI chạy thêm trên máy Windows và macOS. PR chỉ xong khi CI xanh trên cả hai. PR chỉ sửa tài liệu (`docs/`, `*.md`) thì không chạy CI. Job macOS Intel và workflow `Package` chỉ chạy khi đẩy lên `main`; muốn thử đóng gói một nhánh thì chạy tay `Package`.
 
 ## Luật cứng
 

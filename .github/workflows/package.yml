@@ -2,9 +2,10 @@
 name: Package
 
 on:
+  # Not on pull requests, to save runner time. To try a branch, run it by hand.
   push:
     branches: [main]
-  pull_request:
+    paths-ignore: ["docs/**", "**.md"]
   workflow_dispatch:
 
 permissions:
