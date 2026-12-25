@@ -40,6 +40,7 @@ pub struct UiState {
     /// A problem to show on the display until something else happens.
     pub notice: Option<String>,
     pub open_requested: bool,
+    pub folder_requested: bool,
     /// Equalizer presets saved by the user.
     pub presets: Vec<EqPreset>,
     pub equalizer: EqualizerView,
@@ -133,6 +134,7 @@ impl PlayerApp {
             seek_preview: None,
             notice: None,
             open_requested: false,
+            folder_requested: false,
             presets: settings.presets.clone(),
             equalizer: EqualizerView::default(),
             visualizer: VisualizerView::default(),
@@ -312,6 +314,9 @@ impl eframe::App for PlayerApp {
             .publish(self.player.state(), self.player.now_playing(), position);
         if std::mem::take(&mut self.ui.open_requested) {
             self.loader.open_dialog();
+        }
+        if std::mem::take(&mut self.ui.folder_requested) {
+            self.loader.open_folder_dialog();
         }
     }
 

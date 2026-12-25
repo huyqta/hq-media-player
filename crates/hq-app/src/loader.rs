@@ -107,6 +107,19 @@ impl Loader {
         });
     }
 
+    /// Asks the user for a folder; its audio files are added, subfolders too.
+    pub fn open_folder_dialog(&self) {
+        // Created on the UI thread for the same reason as the file dialog.
+        let dialog = rfd::AsyncFileDialog::new().pick_folder();
+        let (sender, context) = (self.sender.clone(), self.context.clone());
+        spawn("folder-dialog", move || {
+            if let Some(folder) = pollster::block_on(dialog) {
+                let files = collect(vec![folder.path().to_owned()]);
+                deliver(&sender, &context, Loaded::Files(files));
+            }
+        });
+    }
+
     /// Reads tags and lengths of rows that were just added.
     pub fn read_info(&self, rows: Vec<(TrackId, PathBuf)>) {
         // The reader only ends when the loader is dropped.
