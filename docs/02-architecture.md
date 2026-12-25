@@ -30,7 +30,7 @@ crates/
   hq-app/       main, Player, giao diện, skin.
 ```
 
-Phụ thuộc chỉ đi một chiều: `hq-app` → {`hq-audio`, `hq-library`, `hq-video`} → {`hq-core`, `hq-dsp`}. Ba crate ở giữa không gọi nhau. `hq-cli` dùng `hq-audio`.
+Phụ thuộc chỉ đi một chiều: `hq-app` → {`hq-audio`, `hq-library`, `hq-video`} → {`hq-core`, `hq-dsp`}. Ba crate ở giữa không gọi nhau. `hq-cli` dùng `hq-audio`. `hq-app` cũng dùng trực tiếp `hq-core` và `hq-dsp` cho phần hiển thị (đường đáp ứng của equalizer, spectrum).
 
 ## Thư viện
 

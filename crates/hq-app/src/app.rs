@@ -1,16 +1,21 @@
 //! The root application object, driven by eframe on the UI thread.
 
 use std::path::{Path, PathBuf};
+use std::sync::Arc;
 
 use eframe::egui;
 use hq_audio::AudioEngine;
 use hq_audio::output::CpalOutput;
-use hq_core::{InterfaceSettings, PlaybackState, PlayerCommand, PlayerEvent, Settings, TrackId};
+use hq_audio::shared::AnalysisTap;
+use hq_core::{
+    EqPreset, InterfaceSettings, PlaybackState, PlayerCommand, PlayerEvent, Settings, TrackId,
+};
 
 use crate::loader::{Loaded, Loader};
 use crate::player::Player;
 use crate::skin::Skin;
 use crate::strings::{self, Strings};
+use crate::views::equalizer::EqualizerView;
 use crate::widgets::title_bar;
 use crate::window_fit::WindowFit;
 use crate::{storage, theme, views};
@@ -26,7 +31,13 @@ pub struct UiState {
     /// A problem to show on the display until something else happens.
     pub notice: Option<String>,
     pub open_requested: bool,
+    /// Equalizer presets saved by the user.
+    pub presets: Vec<EqPreset>,
+    pub equalizer: EqualizerView,
 }
+
+/// Sample rate assumed for the response curve until a device is open.
+const FALLBACK_SAMPLE_RATE: u32 = 48_000;
 
 /// State of the main window.
 pub struct PlayerApp {
@@ -36,6 +47,8 @@ pub struct PlayerApp {
     settings: Settings,
     settings_path: Option<PathBuf>,
     window_fit: WindowFit,
+    /// What is being heard, for the displays.
+    tap: Arc<AnalysisTap>,
 }
 
 /// A seed that differs between runs; nothing depends on its quality.
@@ -61,6 +74,7 @@ impl PlayerApp {
             CpalOutput::default,
             Box::new(move || wake.request_repaint()),
         )?;
+        let tap = Arc::clone(&engine.shared().tap);
         let mut player = Player::new(engine);
         player.command(PlayerCommand::SetVolume(settings.volume));
         player.command(PlayerCommand::SetBalance(settings.balance));
@@ -90,6 +104,8 @@ impl PlayerApp {
             seek_preview: None,
             notice: None,
             open_requested: false,
+            presets: settings.presets.clone(),
+            equalizer: EqualizerView::default(),
         };
         Ok(Self {
             player,
@@ -98,6 +114,7 @@ impl PlayerApp {
             settings,
             settings_path,
             window_fit: WindowFit::default(),
+            tap,
         })
     }
 
@@ -197,6 +214,14 @@ impl eframe::App for PlayerApp {
             }
             egui::Frame::new().inner_margin(6).show(ui, |ui| {
                 views::deck::deck(ui, &mut self.player, &mut self.ui);
+                if self.ui.interface.show_equalizer {
+                    ui.separator();
+                    let rate = match self.tap.sample_rate() {
+                        0 => FALLBACK_SAMPLE_RATE,
+                        rate => rate,
+                    };
+                    views::equalizer::equalizer(ui, &mut self.player, &mut self.ui, rate);
+                }
                 // Everything so far plus the bottom margin.
                 fixed_height = ui.min_rect().bottom() + 6.0;
                 if self.ui.interface.show_playlist {
@@ -228,6 +253,7 @@ impl eframe::App for PlayerApp {
         self.settings.equalizer = *self.player.equalizer();
         self.settings.repeat = self.player.playlist().repeat();
         self.settings.shuffle = self.player.playlist().is_shuffled();
+        self.settings.presets = self.ui.presets.clone();
         self.settings.interface = self.ui.interface.clone();
         if let Err(error) = storage::save_settings(path, &self.settings) {
             tracing::warn!(%error, "cannot save settings");

@@ -21,7 +21,7 @@ use std::path::PathBuf;
 use eframe::egui;
 
 const APP_TITLE: &str = "HQ Media Player";
-const DEFAULT_WINDOW_SIZE: [f32; 2] = [640.0, 520.0];
+const DEFAULT_WINDOW_SIZE: [f32; 2] = [640.0, 640.0];
 const MIN_WINDOW_SIZE: [f32; 2] = [600.0, 180.0];
 
 fn main() -> anyhow::Result<()> {

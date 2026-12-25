@@ -31,6 +31,18 @@ pub struct Strings {
     pub close: &'static str,
     pub mono: &'static str,
     pub stereo: &'static str,
+    pub equalizer: &'static str,
+    pub equalizer_on: &'static str,
+    pub auto_preamp: &'static str,
+    pub preamp: &'static str,
+    pub response: &'static str,
+    pub custom_preset: &'static str,
+    pub save_preset: &'static str,
+    pub delete_preset: &'static str,
+    pub preset_name: &'static str,
+    pub preset_needs_name: &'static str,
+    pub preset_name_taken: &'static str,
+    pub cancel: &'static str,
 }
 
 const VIETNAMESE: Strings = Strings {
@@ -62,6 +74,18 @@ const VIETNAMESE: Strings = Strings {
     close: "Đóng",
     mono: "MONO",
     stereo: "STEREO",
+    equalizer: "Equalizer",
+    equalizer_on: "Bật equalizer",
+    auto_preamp: "Tự giảm preamp để tránh vỡ tiếng",
+    preamp: "Preamp",
+    response: "Đường đáp ứng",
+    custom_preset: "Tùy chỉnh",
+    save_preset: "Lưu preset…",
+    delete_preset: "Xóa preset này",
+    preset_name: "Tên preset",
+    preset_needs_name: "Hãy đặt tên cho preset",
+    preset_name_taken: "Tên này đã dành cho preset có sẵn",
+    cancel: "Hủy",
 };
 
 const ENGLISH: Strings = Strings {
@@ -93,6 +117,18 @@ const ENGLISH: Strings = Strings {
     close: "Close",
     mono: "MONO",
     stereo: "STEREO",
+    equalizer: "Equalizer",
+    equalizer_on: "Equalizer on",
+    auto_preamp: "Lower the preamp to avoid clipping",
+    preamp: "Preamp",
+    response: "Response curve",
+    custom_preset: "Custom",
+    save_preset: "Save preset…",
+    delete_preset: "Delete this preset",
+    preset_name: "Preset name",
+    preset_needs_name: "Give the preset a name",
+    preset_name_taken: "This name belongs to a built-in preset",
+    cancel: "Cancel",
 };
 
 pub fn for_language(language: Language) -> &'static Strings {
