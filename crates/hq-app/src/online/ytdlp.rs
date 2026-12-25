@@ -20,6 +20,8 @@ use serde::Deserialize;
 const LIST_TIMEOUT: Duration = Duration::from_secs(90);
 /// Longest wait for one track.
 const DOWNLOAD_TIMEOUT: Duration = Duration::from_secs(600);
+/// Longest wait for the program to update itself.
+const UPDATE_TIMEOUT: Duration = Duration::from_secs(180);
 /// How often a running program is checked for cancellation.
 const POLL: Duration = Duration::from_millis(50);
 /// Entries taken from one playlist at most.
@@ -56,28 +58,6 @@ pub struct Tool {
 }
 
 impl Tool {
-    /// The program named in the settings, or `yt-dlp` found on the search path.
-    pub fn find(configured: Option<&str>) -> Option<Self> {
-        let folders = search_folders();
-        let program = match configured {
-            Some(path) => Some(PathBuf::from(path)).filter(|path| path.is_file()),
-            None => {
-                let name = if cfg!(windows) {
-                    "yt-dlp.exe"
-                } else {
-                    "yt-dlp"
-                };
-                let mut candidates = folders.iter().map(|folder| folder.join(name));
-                candidates.find(|path| path.is_file())
-            }
-        }?;
-        Some(Self {
-            program,
-            prefix: Vec::new(),
-            search_path: std::env::join_paths(folders).ok(),
-        })
-    }
-
     /// The videos behind a playlist or video address.
     pub fn list(&self, url: &str, cancel: &AtomicBool) -> Result<Vec<OnlineTrack>, Error> {
         let options = ["--flat-playlist", "-j", "--playlist-end", MAX_ENTRIES];
@@ -123,15 +103,24 @@ impl Tool {
         }
     }
 
-    fn command(&self, options: &[OsString], url: &str) -> Command {
+    /// Replaces the program with the newest release. Only for a copy the player
+    /// made itself.
+    pub fn self_update(&self, cancel: &AtomicBool) -> Result<(), Error> {
+        let command = self.command(&["-U".into()], None);
+        Self::wait(command, UPDATE_TIMEOUT, cancel).map(drop)
+    }
+
+    fn command(&self, options: &[OsString], url: Option<&str>) -> Command {
         let mut command = Command::new(&self.program);
         command
             .args(&self.prefix)
             // The user's own configuration could change what is printed.
             .args(["--ignore-config", "--no-warnings", "--encoding", "utf-8"])
-            .args(options)
-            .arg("--")
-            .arg(url)
+            .args(options);
+        if let Some(url) = url {
+            command.arg("--").arg(url);
+        }
+        command
             .stdin(Stdio::null())
             .stdout(Stdio::piped())
             .stderr(Stdio::piped());
@@ -152,7 +141,12 @@ impl Tool {
         if !is_web_url(url) {
             return Err(Error::Address);
         }
-        let mut child = self.command(options, url).spawn()?;
+        Self::wait(self.command(options, Some(url)), timeout, cancel)
+    }
+
+    /// Runs a command to its end and returns what it printed.
+    fn wait(mut command: Command, timeout: Duration, cancel: &AtomicBool) -> Result<String, Error> {
+        let mut child = command.spawn()?;
         // Both pipes are drained while waiting; a full pipe would stall the child.
         let stdout = drain(child.stdout.take());
         let stderr = drain(child.stderr.take());
@@ -184,22 +178,6 @@ impl Tool {
         let reason = errors.lines().rev().find(|line| !line.trim().is_empty());
         Err(Error::Failed(reason.unwrap_or("unknown error").to_owned()))
     }
-}
-
-/// The folders of `PATH`, plus the usual install places that programs started
-/// from the macOS desktop do not have on it.
-fn search_folders() -> Vec<PathBuf> {
-    let mut folders: Vec<PathBuf> = std::env::var_os("PATH")
-        .map(|path| std::env::split_paths(&path).collect())
-        .unwrap_or_default();
-    if cfg!(target_os = "macos") {
-        folders.push("/opt/homebrew/bin".into());
-        folders.push("/usr/local/bin".into());
-        if let Some(home) = std::env::var_os("HOME") {
-            folders.push(PathBuf::from(home).join(".deno/bin"));
-        }
-    }
-    folders
 }
 
 fn drain(pipe: Option<impl Read + Send + 'static>) -> thread::JoinHandle<String> {

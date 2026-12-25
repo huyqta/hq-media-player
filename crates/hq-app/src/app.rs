@@ -160,8 +160,11 @@ impl PlayerApp {
         let cache =
             storage::cache_folder().map(|folder| WaveformCache::new(folder.join("waveforms")));
         let waveforms = WaveformWorker::new(context.clone(), cache);
-        let downloads = storage::cache_folder().map(|folder| folder.join("online"));
-        let online = Online::new(context.clone(), settings.yt_dlp.clone(), downloads);
+        let online = Online::new(
+            context.clone(),
+            settings.yt_dlp.clone(),
+            storage::cache_folder(),
+        );
         Ok(Self {
             player,
             loader,

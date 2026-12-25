@@ -2,6 +2,7 @@
 //! Lives on the UI thread and never blocks it.
 
 mod cache;
+mod install;
 mod ytdlp;
 
 use std::collections::HashMap;
@@ -14,7 +15,8 @@ use crossbeam_channel::{Receiver, Sender, unbounded};
 use eframe::egui;
 use hq_core::{OnlineTrack, TrackId};
 
-pub use ytdlp::{Error, Tool};
+use install::Install;
+pub use ytdlp::Error;
 
 /// Results arriving from the background threads.
 pub enum Outcome {
@@ -29,7 +31,7 @@ pub enum Outcome {
 /// Starts and cancels the work of `yt-dlp`.
 pub struct Online {
     context: egui::Context,
-    configured: Option<String>,
+    install: Arc<Install>,
     folder: Option<PathBuf>,
     sender: Sender<Outcome>,
     results: Receiver<Outcome>,
@@ -39,17 +41,15 @@ pub struct Online {
 }
 
 impl Online {
-    /// `folder` receives the downloads; `configured` is the program path from
-    /// the settings.
-    pub fn new(
-        context: egui::Context,
-        configured: Option<String>,
-        folder: Option<PathBuf>,
-    ) -> Self {
+    /// `cache` receives the downloads and program updates; `configured` is the
+    /// program path from the settings.
+    pub fn new(context: egui::Context, configured: Option<String>, cache: Option<PathBuf>) -> Self {
         let (sender, results) = unbounded();
+        let folder = cache.as_ref().map(|cache| cache.join("online"));
+        let updates = cache.map(|cache| cache.join("tools"));
         Self {
             context,
-            configured,
+            install: Arc::new(Install::new(configured, updates)),
             folder,
             sender,
             results,
@@ -67,10 +67,9 @@ impl Online {
         self.cancel_listing();
         let cancel = Arc::new(AtomicBool::new(false));
         self.listing = Some(Arc::clone(&cancel));
-        let configured = self.configured.clone();
+        let install = Arc::clone(&self.install);
         self.spawn("online-list", move || {
-            let tool = Tool::find(configured.as_deref()).ok_or(Error::Missing);
-            Outcome::Listed(tool.and_then(|tool| tool.list(&url, &cancel)))
+            Outcome::Listed(install.run(&cancel, |tool| tool.list(&url, &cancel)))
         });
     }
 
@@ -99,14 +98,13 @@ impl Online {
     fn download(&mut self, id: TrackId, url: String) {
         let cancel = Arc::new(AtomicBool::new(false));
         self.downloads.insert(url.clone(), Arc::clone(&cancel));
-        let configured = self.configured.clone();
+        let install = Arc::clone(&self.install);
         let folder = self.folder.clone();
         self.spawn("online-fetch", move || {
-            let tool = Tool::find(configured.as_deref()).ok_or(Error::Missing);
-            let result = tool.and_then(|tool| {
-                let folder = folder.ok_or_else(|| Error::Failed("no cache folder".into()))?;
+            let folder = folder.ok_or_else(|| Error::Failed("no cache folder".into()));
+            let result = folder.and_then(|folder| {
                 std::fs::create_dir_all(&folder)?;
-                let path = tool.download(&url, &folder, &cancel)?;
+                let path = install.run(&cancel, |tool| tool.download(&url, &folder, &cancel))?;
                 cache::prune(&folder, cache::LIMIT_BYTES, &path);
                 Ok(path)
             });
