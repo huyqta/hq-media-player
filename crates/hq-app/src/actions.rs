@@ -29,6 +29,7 @@ pub enum Action {
     /// Change of the volume position, negative to lower it.
     VolumeBy(f32),
     Open,
+    OpenFolder,
     ToggleEqualizer,
     TogglePlaylist,
     RemoveSelected,
@@ -38,6 +39,9 @@ pub enum Action {
 /// keys that operate controls are left to it.
 pub fn shortcut(key: Key, modifiers: Modifiers, focused: bool) -> Option<Action> {
     if modifiers.command {
+        if modifiers.shift && key == Key::O {
+            return Some(Action::OpenFolder);
+        }
         return match key {
             Key::ArrowLeft => Some(Action::Previous),
             Key::ArrowRight => Some(Action::Next),
@@ -105,6 +109,7 @@ pub fn apply<E: PlaybackEngine>(action: Action, player: &mut Player<E>, state: &
             player.command(PlayerCommand::SetVolume(volume));
         }
         Action::Open => state.open_requested = true,
+        Action::OpenFolder => state.folder_requested = true,
         Action::ToggleEqualizer => interface.show_equalizer = !interface.show_equalizer,
         Action::TogglePlaylist => interface.show_playlist = !interface.show_playlist,
         Action::RemoveSelected => {
@@ -135,6 +140,10 @@ mod tests {
         );
         assert_eq!(shortcut(Key::O, command, true), Some(Action::Open));
         assert_eq!(shortcut(Key::O, none, false), None);
+        assert_eq!(
+            shortcut(Key::O, command | Modifiers::SHIFT, false),
+            Some(Action::OpenFolder)
+        );
         assert_eq!(shortcut(Key::Space, Modifiers::SHIFT, false), None);
     }
 

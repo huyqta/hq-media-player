@@ -39,6 +39,13 @@ fn toolbar<E: PlaybackEngine>(ui: &mut egui::Ui, player: &mut Player<E>, state: 
     let (skin, strings) = (&state.skin, state.strings);
     ui.horizontal(|ui| {
         ui.spacing_mut().item_spacing.x = 3.0;
+        if button(ui, skin, Face::Text("+FILE"), strings.open, false).clicked() {
+            state.open_requested = true;
+        }
+        if button(ui, skin, Face::Text("+DIR"), strings.add_folder, false).clicked() {
+            state.folder_requested = true;
+        }
+        ui.add_space(8.0);
         let shuffled = player.playlist().is_shuffled();
         if button(ui, skin, Face::Text("SHUF"), strings.shuffle, shuffled).clicked() {
             player.set_shuffle((!shuffled).then(crate::app::random_seed));
@@ -87,6 +94,11 @@ fn empty(ui: &mut egui::Ui, state: &mut UiState) {
         let open = Face::Text(state.strings.open_files);
         if button(ui, &state.skin, open, state.strings.open, false).clicked() {
             state.open_requested = true;
+        }
+        ui.add_space(3.0);
+        let folder = Face::Text(state.strings.add_folder);
+        if button(ui, &state.skin, folder, state.strings.add_folder, false).clicked() {
+            state.folder_requested = true;
         }
     });
 }
