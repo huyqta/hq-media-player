@@ -142,3 +142,5 @@ cpal 0.18 phân biệt `DeviceChanged` (stream vẫn sống), `StreamInvalidated
 ## Dữ liệu trên đĩa
 
 Đường dẫn lấy từ `directories`. Settings là TOML có trường `version`; ghi ra file tạm rồi đổi tên để không hỏng khi mất điện. SQLite dùng WAL, migration theo `user_version`. Log xoay vòng, không ghi link có token.
+
+Bên cạnh `settings.toml` còn `session.toml` (danh sách phát, bài đang nghe, vị trí), ghi khi đóng app; mở lại thì bài đó ở trạng thái tạm dừng. `window.ron` do eframe ghi (kích thước, vị trí cửa sổ; eframe tự kéo cửa sổ về trong màn hình). Cache waveform nằm trong thư mục cache của hệ.
