@@ -3,7 +3,9 @@ name: CI
 on:
   push:
     branches: [main]
+    paths-ignore: ["docs/**", "**.md"]
   pull_request:
+    paths-ignore: ["docs/**", "**.md"]
 
 permissions:
   contents: read
@@ -18,12 +20,18 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        # macOS is supported on Apple Silicon (macos-latest) and Intel.
-        os: [ubuntu-latest, windows-latest, macos-latest, macos-15-intel]
+        # macOS is supported on Apple Silicon (macos-latest) and Intel. Intel runners
+        # are slow, so pull requests skip that job and pushes to main run it.
+        os: >-
+          ${{ fromJSON(github.event_name == 'push'
+          && '["ubuntu-latest", "windows-latest", "macos-latest", "macos-15-intel"]'
+          || '["ubuntu-latest", "windows-latest", "macos-latest"]') }}
     runs-on: ${{ matrix.os }}
     env:
       RUSTDOCFLAGS: -D warnings
       CARGO_TERM_COLOR: always
+      # Nobody debugs a CI build, and debug info costs compile time and cache space.
+      CARGO_PROFILE_DEV_DEBUG: 0
     steps:
       - uses: actions/checkout@v5
 
