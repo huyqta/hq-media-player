@@ -2,7 +2,14 @@
 
 Trình phát nhạc và video cho Windows và macOS, viết bằng Rust, lấy cảm hứng từ tinh thần của các trình phát kinh điển cuối thập niên 90: cửa sổ gọn, equalizer thật, spectrum và waveform chuyển động.
 
-**Trạng thái:** đang làm mốc M1 (nghe nhạc offline).
+**Trạng thái:** mốc M1 (nghe nhạc offline) đã xong phần mã; còn chờ [kiểm tra trên máy thật](docs/m1-kiem-tra.md).
+
+## Bản chạy thử
+
+Vào [Actions → Package](https://github.com/huyqta/hq-media-player/actions/workflows/package.yml), mở lần chạy mới nhất trên `main`, tải ở mục **Artifacts** (cần đăng nhập GitHub). Bản build **chưa ký**, nên hệ điều hành sẽ cảnh báo:
+
+- **Windows 10/11 (x64):** giải nén, chạy `hq-media-player.exe`. Nếu SmartScreen chặn, bấm *More info* → *Run anyway*.
+- **macOS 11 trở lên (Apple Silicon và Intel):** giải nén hai lần (GitHub bọc thêm một lớp zip), kéo app vào Applications, mở một lần, rồi vào *System Settings → Privacy & Security* → *Open Anyway*.
 
 ## Build
 
