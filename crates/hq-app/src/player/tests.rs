@@ -1,7 +1,7 @@
 use std::cell::RefCell;
 use std::collections::VecDeque;
 
-use hq_core::EngineError;
+use hq_core::{EngineError, OnlineTrack};
 
 use super::*;
 
@@ -211,4 +211,106 @@ fn restoring_without_a_current_track_only_fills_the_list() {
     assert_eq!(player.playlist().len(), 1);
     assert_eq!(player.state(), PlaybackState::Stopped);
     assert!(loads(&player).is_empty());
+}
+
+fn online(count: usize) -> Player<FakeEngine> {
+    let mut player = Player::new(FakeEngine::default());
+    let tracks: Vec<_> = (1..=count)
+        .map(|n| OnlineTrack {
+            url: format!("https://example.com/{n}"),
+            title: format!("Song {n}"),
+            seconds: Some(60),
+        })
+        .collect();
+    player.add_online(&tracks);
+    player
+}
+
+fn wanted(player: &Player<FakeEngine>) -> Vec<i64> {
+    player.wanted().iter().map(|(id, _)| id.0).collect()
+}
+
+#[test]
+fn an_online_track_is_downloaded_before_it_is_loaded() {
+    let mut player = online(3);
+    assert_eq!(player.state(), PlaybackState::Loading);
+    assert_eq!(loads(&player), Vec::<i64>::new());
+    // The one waiting and the one after it.
+    assert_eq!(wanted(&player), [1, 2]);
+    assert_eq!(player.playlist().entries()[0].title, "Song 1");
+
+    player.fetched("https://example.com/1".into(), "one.m4a".into());
+    assert_eq!(loads(&player), [1]);
+    assert_eq!(wanted(&player), [2]);
+    player.fetched("https://example.com/2".into(), "two.m4a".into());
+    assert_eq!(last_next(&player), Some(2));
+    assert_eq!(wanted(&player), Vec::<i64>::new());
+}
+
+#[test]
+fn pausing_or_stopping_during_a_download_is_kept() {
+    let mut player = online(1);
+    player.command(PlayerCommand::Pause);
+    player.fetched("https://example.com/1".into(), "one.m4a".into());
+    assert_eq!(player.state(), PlaybackState::Paused);
+    let sent = player.engine.sent.borrow();
+    assert!(sent.iter().any(|command| matches!(
+        command,
+        EngineCommand::Load {
+            autoplay: false,
+            ..
+        }
+    )));
+    drop(sent);
+
+    let mut player = online(1);
+    player.command(PlayerCommand::Stop);
+    assert_eq!(wanted(&player), Vec::<i64>::new());
+    player.fetched("https://example.com/1".into(), "one.m4a".into());
+    assert_eq!(loads(&player), Vec::<i64>::new());
+}
+
+#[test]
+fn a_failed_download_skips_the_track_unless_nothing_can_be_downloaded() {
+    let mut player = online(3);
+    player.fetch_failed(TrackId(1), "private".into(), false);
+    assert_eq!(wanted(&player)[0], 2);
+    assert!(player.playlist().entries()[0].failed);
+
+    let mut player = online(3);
+    player.fetch_failed(TrackId(1), "no tool".into(), true);
+    assert_eq!(player.state(), PlaybackState::Stopped);
+    assert!(!player.playlist().entries()[0].failed);
+}
+
+#[test]
+fn restoring_an_online_track_stays_off_the_network() {
+    let mut player = Player::new(FakeEngine::default());
+    let saved = vec![PathBuf::from("https://example.com/1")];
+    player.restore(saved, Some(0), Duration::from_secs(5));
+    assert_eq!(player.state(), PlaybackState::Stopped);
+    assert_eq!(wanted(&player), Vec::<i64>::new());
+    player.command(PlayerCommand::Play);
+    assert_eq!(wanted(&player), [1]);
+}
+
+#[test]
+fn the_listed_name_and_length_win_over_a_partial_stream() {
+    let mut player = online(1);
+    player.fetched("https://example.com/1".into(), "one.m4a".into());
+    let info = TrackInfo {
+        title: Some("tag".into()),
+        duration: Some(Duration::from_secs(5)),
+        ..TrackInfo::default()
+    };
+    report(
+        &mut player,
+        EngineEvent::TrackStarted {
+            id: TrackId(1),
+            info,
+        },
+    );
+    let now = player.now_playing().unwrap();
+    assert_eq!(now.title, "Song 1");
+    assert_eq!(now.info.duration, Some(Duration::from_secs(60)));
 }

@@ -11,6 +11,15 @@ Vào [Actions → Package](https://github.com/huyqta/hq-media-player/actions/wor
 - **Windows 10/11 (x64):** giải nén, chạy `hq-media-player.exe`. Nếu SmartScreen chặn, bấm *More info* → *Run anyway*.
 - **macOS 11 trở lên (Apple Silicon và Intel):** giải nén hai lần (GitHub bọc thêm một lớp zip), kéo app vào Applications, mở một lần, rồi vào *System Settings → Privacy & Security* → *Open Anyway*.
 
+## Phát từ link YouTube
+
+Cần cài `yt-dlp` và [Deno](https://deno.com) (YouTube đòi một trình chạy JavaScript):
+
+- Windows: `winget install yt-dlp.yt-dlp DenoLand.Deno`
+- macOS: `brew install yt-dlp deno`
+
+Mở app, bấm `+URL` trên thanh playlist, dán link playlist hoặc video công khai. Tải nội dung từ YouTube bằng công cụ ngoài trái điều khoản dịch vụ của YouTube; bạn tự chịu trách nhiệm khi dùng. Nếu app không tìm thấy `yt-dlp`, ghi đường dẫn đầy đủ vào `yt_dlp = "..."` trong `settings.toml`.
+
 ## Build
 
 Cần [rustup](https://rustup.rs) (tự cài đúng phiên bản trong `rust-toolchain.toml`), trình biên dịch C và CMake. Linux cần thêm `libasound2-dev libwayland-dev libxkbcommon-dev libdbus-1-dev pkg-config`.

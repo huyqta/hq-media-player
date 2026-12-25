@@ -7,6 +7,7 @@ use std::time::Duration;
 use serde::{Deserialize, Serialize};
 
 use crate::settings::SettingsError;
+use crate::track::OnlineTrack;
 
 /// Version of the session layout written by this build.
 pub const SESSION_VERSION: u32 = 1;
@@ -23,6 +24,9 @@ pub struct Session {
     pub position_ms: u64,
     /// Files of the playlist in display order.
     pub tracks: Vec<PathBuf>,
+    /// Names and lengths of the web addresses among `tracks`, which cannot be
+    /// read back from a file.
+    pub online: Vec<OnlineTrack>,
 }
 
 impl Session {
@@ -46,6 +50,7 @@ impl Session {
                 .into_iter()
                 .filter(|path| path.to_str().is_some())
                 .collect(),
+            online: Vec::new(),
         }
     }
 

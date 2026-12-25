@@ -9,6 +9,7 @@ mod app;
 mod format;
 mod loader;
 mod media_keys;
+mod online;
 mod player;
 mod skin;
 mod storage;

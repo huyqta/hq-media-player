@@ -1,9 +1,11 @@
 //! Coordinates the playlist and the playback engine. Runs on the UI thread and
 //! never blocks: it sends commands and reads events.
 
+mod online;
 #[cfg(test)]
 mod tests;
 
+use std::collections::HashMap;
 use std::path::PathBuf;
 use std::time::Duration;
 
@@ -35,6 +37,10 @@ pub struct Player<E> {
     expected: Option<TrackId>,
     /// Whether the expected track is to be heard, or only made ready.
     expected_autoplay: bool,
+    /// Downloaded audio of online sources, by address.
+    fetched: HashMap<String, PathBuf>,
+    /// The online track that starts once its audio has arrived.
+    pending: Option<online::Pending>,
     failures: u32,
     volume: Volume,
     balance: Balance,
@@ -53,6 +59,8 @@ impl<E: PlaybackEngine> Player<E> {
             now: None,
             expected: None,
             expected_autoplay: true,
+            fetched: HashMap::new(),
+            pending: None,
             failures: 0,
             volume: Volume::default(),
             balance: Balance::default(),
@@ -87,8 +95,9 @@ impl<E: PlaybackEngine> Player<E> {
 
     /// Position in the track; zero when stopped.
     pub fn position(&self) -> Duration {
-        match self.state {
-            PlaybackState::Stopped => Duration::ZERO,
+        match (self.state, self.pending) {
+            (PlaybackState::Stopped, _) => Duration::ZERO,
+            (_, Some(pending)) => pending.start,
             _ => self.engine.position(),
         }
     }
@@ -118,7 +127,9 @@ impl<E: PlaybackEngine> Player<E> {
                 }
             }
             PlayerCommand::Seek(position) => {
-                if self.state != PlaybackState::Stopped {
+                if let Some(pending) = &mut self.pending {
+                    pending.start = position;
+                } else if self.state != PlaybackState::Stopped {
                     self.send(EngineCommand::Seek(position));
                     self.events.push(PlayerEvent::PositionChanged(position));
                 }
@@ -152,12 +163,20 @@ impl<E: PlaybackEngine> Player<E> {
         };
         self.expected = Some(id);
         self.expected_autoplay = autoplay;
-        self.send(EngineCommand::Load {
-            id,
-            source,
-            start,
-            autoplay,
-        });
+        self.pending = None;
+        match self.playable(&source) {
+            Some(source) => self.send(EngineCommand::Load {
+                id,
+                source,
+                start,
+                autoplay,
+            }),
+            // Silence the old track while the new one is downloaded.
+            None => {
+                self.pending = Some(online::Pending { id, start });
+                self.send(EngineCommand::Stop);
+            }
+        }
         self.sync_next();
         self.apply(StateInput::Load);
         if !autoplay {
@@ -175,6 +194,12 @@ impl<E: PlaybackEngine> Player<E> {
     ) -> Vec<(TrackId, PathBuf)> {
         let added = self.append(paths);
         match current.and_then(|index| added.get(index)) {
+            // Starting the program must not reach for the network: an online
+            // track is only selected, and downloaded when asked to play.
+            Some((id, path)) if is_online(path) => {
+                self.playlist.select(*id);
+                self.sync_next();
+            }
             Some(&(id, _)) => self.load(id, position, false),
             None => self.sync_next(),
         }
@@ -184,7 +209,7 @@ impl<E: PlaybackEngine> Player<E> {
     fn append(&mut self, paths: Vec<PathBuf>) -> Vec<(TrackId, PathBuf)> {
         let before = self.playlist.len();
         self.playlist
-            .extend(paths.iter().cloned().map(MediaSource::File));
+            .extend(paths.iter().cloned().map(MediaSource::from_saved));
         let ids = self.playlist.entries()[before..].iter();
         ids.map(|entry| entry.id).zip(paths).collect()
     }
@@ -267,7 +292,7 @@ impl<E: PlaybackEngine> Player<E> {
         }
     }
 
-    fn track_started(&mut self, id: TrackId, info: TrackInfo) {
+    fn track_started(&mut self, id: TrackId, mut info: TrackInfo) {
         let stale = self.expected.is_some_and(|expected| expected != id);
         if stale || self.state == PlaybackState::Stopped {
             return;
@@ -275,6 +300,7 @@ impl<E: PlaybackEngine> Player<E> {
         self.expected = None;
         self.failures = 0;
         self.playlist.select(id);
+        self.trust_listing(id, &mut info);
         self.playlist.set_info(id, &info);
         let title = self
             .playlist
@@ -291,6 +317,8 @@ impl<E: PlaybackEngine> Player<E> {
     }
 
     fn track_failed(&mut self, id: TrackId, reason: String) {
+        self.forget_download(id);
+        self.pending = self.pending.filter(|pending| pending.id != id);
         self.playlist.mark_failed(id);
         self.events.push(PlayerEvent::TrackFailed { id, reason });
         let loading = self.expected == Some(id);
@@ -337,6 +365,7 @@ impl<E: PlaybackEngine> Player<E> {
 
     fn stop(&mut self) {
         self.expected = None;
+        self.pending = None;
         self.send(EngineCommand::Stop);
         self.apply(StateInput::Stop);
     }
@@ -347,7 +376,7 @@ impl<E: PlaybackEngine> Player<E> {
             .playlist
             .current()
             .and_then(|_| self.playlist.upcoming())
-            .and_then(|id| Some((id, self.playlist.get(id)?.source.clone())));
+            .and_then(|id| Some((id, self.playable(&self.playlist.get(id)?.source)?)));
         self.send(EngineCommand::SetNext(next));
     }
 
@@ -364,4 +393,8 @@ impl<E: PlaybackEngine> Player<E> {
             tracing::error!(%error, "cannot reach the playback engine");
         }
     }
+}
+
+fn is_online(saved: &std::path::Path) -> bool {
+    saved.to_str().is_some_and(hq_core::is_web_url)
 }

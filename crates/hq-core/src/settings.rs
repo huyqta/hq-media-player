@@ -38,6 +38,8 @@ pub struct Settings {
     pub repeat: RepeatMode,
     /// Whether the playlist is shuffled.
     pub shuffle: bool,
+    /// Where `yt-dlp` is, when it is not on the search path.
+    pub yt_dlp: Option<String>,
     /// Equalizer state.
     pub equalizer: EqualizerSettings,
     /// Presets saved by the user.
@@ -112,6 +114,7 @@ impl Default for Settings {
             balance: Balance::default(),
             repeat: RepeatMode::default(),
             shuffle: false,
+            yt_dlp: None,
             equalizer: EqualizerSettings::default(),
             presets: Vec::new(),
             interface: InterfaceSettings::default(),

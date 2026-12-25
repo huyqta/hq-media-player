@@ -13,6 +13,7 @@ use crate::widgets::transport_button::{Face, button};
 
 pub fn playlist<E: PlaybackEngine>(ui: &mut egui::Ui, player: &mut Player<E>, state: &mut UiState) {
     toolbar(ui, player, state);
+    link_row(ui, state);
     if player.playlist().is_empty() {
         empty(ui, state);
         return;
@@ -44,6 +45,17 @@ fn toolbar<E: PlaybackEngine>(ui: &mut egui::Ui, player: &mut Player<E>, state: 
         }
         if button(ui, skin, Face::Text("+DIR"), strings.add_folder, false).clicked() {
             state.folder_requested = true;
+        }
+        if button(
+            ui,
+            skin,
+            Face::Text("+URL"),
+            strings.add_link,
+            state.link.open,
+        )
+        .clicked()
+        {
+            state.link.open = !state.link.open;
         }
         ui.add_space(8.0);
         let shuffled = player.playlist().is_shuffled();
@@ -84,6 +96,45 @@ fn toolbar<E: PlaybackEngine>(ui: &mut egui::Ui, player: &mut Player<E>, state: 
             ));
         });
     });
+}
+
+/// The address field, shown while asked for or while a listing runs.
+fn link_row(ui: &mut egui::Ui, state: &mut UiState) {
+    let (skin, strings) = (&state.skin, state.strings);
+    let link = &mut state.link;
+    if link.reading {
+        ui.horizontal(|ui| {
+            ui.label(strings.link_reading);
+            if button(ui, skin, Face::Text(strings.cancel), strings.cancel, false).clicked() {
+                link.cancel = true;
+            }
+        });
+        return;
+    }
+    if !link.open {
+        return;
+    }
+    ui.horizontal(|ui| {
+        let field = egui::TextEdit::singleline(&mut link.text)
+            .hint_text(strings.link_hint)
+            .desired_width(ui.available_width() - 90.0);
+        let response = ui.add(field);
+        let entered =
+            response.lost_focus() && ui.input(|input| input.key_pressed(egui::Key::Enter));
+        let add = Face::Text(strings.link_add);
+        let clicked = button(ui, skin, add, strings.link_add, false).clicked();
+        let url = link.text.trim();
+        if (entered || clicked) && !url.is_empty() {
+            link.submitted = Some(url.to_owned());
+            link.text.clear();
+            link.open = false;
+        }
+    });
+    ui.label(
+        egui::RichText::new(strings.link_terms)
+            .small()
+            .color(skin.text_dim),
+    );
 }
 
 fn empty(ui: &mut egui::Ui, state: &mut UiState) {

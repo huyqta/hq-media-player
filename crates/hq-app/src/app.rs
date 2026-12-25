@@ -10,8 +10,8 @@ use hq_audio::AudioEngine;
 use hq_audio::output::CpalOutput;
 use hq_audio::shared::AnalysisTap;
 use hq_core::{
-    EqPreset, InterfaceSettings, MediaSource, PlaybackState, PlayerCommand, PlayerEvent, Session,
-    Settings, TrackId,
+    EqPreset, InterfaceSettings, MediaSource, OnlineTrack, PlaybackState, PlayerCommand,
+    PlayerEvent, Session, Settings, TrackId,
 };
 
 use hq_library::WaveformCache;
@@ -19,6 +19,7 @@ use hq_library::WaveformCache;
 use crate::actions::{self, Action};
 use crate::loader::{Loaded, Loader};
 use crate::media_keys::MediaKeys;
+use crate::online::{self, Online, Outcome};
 use crate::player::Player;
 use crate::skin::Skin;
 use crate::strings::{self, Strings};
@@ -41,12 +42,25 @@ pub struct UiState {
     pub notice: Option<String>,
     pub open_requested: bool,
     pub folder_requested: bool,
+    pub link: LinkPanel,
     /// Equalizer presets saved by the user.
     pub presets: Vec<EqPreset>,
     pub equalizer: EqualizerView,
     pub visualizer: VisualizerView,
     /// Of the track being heard.
     pub waveform: Option<Waveform>,
+}
+
+/// The field for adding a web address.
+#[derive(Debug, Default)]
+pub struct LinkPanel {
+    pub open: bool,
+    pub text: String,
+    /// The address to list now.
+    pub submitted: Option<String>,
+    /// A listing is running.
+    pub reading: bool,
+    pub cancel: bool,
 }
 
 /// Sample rate assumed for the response curve until a device is open.
@@ -63,6 +77,7 @@ pub struct PlayerApp {
     /// What is being heard, for the displays.
     tap: Arc<AnalysisTap>,
     waveforms: WaveformWorker,
+    online: Online,
     media_keys: MediaKeys,
     /// Play the first of the files named on the command line.
     play_next_added: bool,
@@ -120,6 +135,7 @@ impl PlayerApp {
         let current = session.current.filter(|_| !play_next_added);
         let position = session.position();
         let rows = player.restore(session.tracks, current, position);
+        player.describe_online(&session.online);
         if !rows.is_empty() {
             loader.read_info(rows);
         }
@@ -135,6 +151,7 @@ impl PlayerApp {
             notice: None,
             open_requested: false,
             folder_requested: false,
+            link: LinkPanel::default(),
             presets: settings.presets.clone(),
             equalizer: EqualizerView::default(),
             visualizer: VisualizerView::default(),
@@ -143,6 +160,8 @@ impl PlayerApp {
         let cache =
             storage::cache_folder().map(|folder| WaveformCache::new(folder.join("waveforms")));
         let waveforms = WaveformWorker::new(context.clone(), cache);
+        let downloads = storage::cache_folder().map(|folder| folder.join("online"));
+        let online = Online::new(context.clone(), settings.yt_dlp.clone(), downloads);
         Ok(Self {
             player,
             loader,
@@ -152,6 +171,7 @@ impl PlayerApp {
             window_fit: WindowFit::default(),
             tap,
             waveforms,
+            online,
             media_keys: MediaKeys::new(context, window),
             play_next_added,
         })
@@ -187,6 +207,10 @@ impl PlayerApp {
                 }
                 PlayerEvent::TrackFailed { id, reason } => {
                     tracing::warn!(%reason, "cannot play a track");
+                    // The missing program is explained by its own notice.
+                    if reason == online::Error::Missing.to_string() {
+                        continue;
+                    }
                     let name = self
                         .player
                         .playlist()
@@ -205,9 +229,59 @@ impl PlayerApp {
         let Some(entry) = self.player.playlist().get(id) else {
             return;
         };
-        let MediaSource::File(path) = &entry.source;
         self.ui.waveform = None;
-        self.waveforms.request(path.clone());
+        if let Some(path) = self.player.local_path(entry.id) {
+            self.waveforms.request(path);
+        }
+    }
+
+    /// Hands requests to the download threads and their results to the player.
+    fn run_online(&mut self) {
+        if std::mem::take(&mut self.ui.link.cancel) {
+            self.online.cancel_listing();
+        }
+        if let Some(url) = self.ui.link.submitted.take() {
+            self.online.list(url);
+        }
+        while let Some(outcome) = self.online.try_recv() {
+            match outcome {
+                Outcome::Listed(Ok(tracks)) if tracks.is_empty() => {
+                    self.ui.notice = Some(self.ui.strings.link_empty.to_owned());
+                }
+                Outcome::Listed(Ok(tracks)) => self.player.add_online(&tracks),
+                Outcome::Listed(Err(error)) => {
+                    tracing::warn!(%error, "cannot list an address");
+                    self.ui.notice = Some(self.online_problem(&error));
+                }
+                Outcome::Fetched { url, result, id } => match result {
+                    Ok(path) => {
+                        self.player.fetched(url, path);
+                        // A gapless change may have started it already.
+                        if self.player.now_playing().is_some_and(|now| now.id == id) {
+                            self.request_waveform(id);
+                        }
+                    }
+                    Err(error) => {
+                        tracing::warn!(%error, "cannot download a track");
+                        let give_up = matches!(error, online::Error::Missing);
+                        self.player.fetch_failed(id, error.to_string(), give_up);
+                        if give_up {
+                            self.ui.notice = Some(self.online_problem(&error));
+                        }
+                    }
+                },
+            }
+        }
+        self.online.sync(&self.player.wanted());
+        self.ui.link.reading = self.online.is_listing();
+    }
+
+    fn online_problem(&self, error: &online::Error) -> String {
+        match error {
+            online::Error::Missing => self.ui.strings.ytdlp_missing.to_owned(),
+            online::Error::Address => self.ui.strings.link_invalid.to_owned(),
+            _ => format!("{}: {error}", self.ui.strings.link_failed),
+        }
     }
 
     fn take_dropped_files(&mut self, context: &egui::Context) {
@@ -261,9 +335,17 @@ impl PlayerApp {
             .and_then(|id| entries.iter().position(|entry| entry.id == id));
         let tracks = entries
             .iter()
-            .map(|entry| {
-                let MediaSource::File(path) = &entry.source;
-                path.clone()
+            .map(|entry| entry.source.to_saved())
+            .collect();
+        let online = entries
+            .iter()
+            .filter_map(|entry| match &entry.source {
+                MediaSource::Online(url) => Some(OnlineTrack {
+                    url: url.clone(),
+                    title: entry.title.clone(),
+                    seconds: entry.duration.map(|duration| duration.as_secs()),
+                }),
+                MediaSource::File(_) => None,
             })
             .collect();
         // Zero while stopped.
@@ -272,7 +354,10 @@ impl PlayerApp {
         } else {
             self.player.position()
         };
-        Session::new(tracks, current, position)
+        Session {
+            online,
+            ..Session::new(tracks, current, position)
+        }
     }
 }
 
@@ -302,6 +387,7 @@ impl eframe::App for PlayerApp {
         if self.player.now_playing().is_none() {
             self.ui.waveform = None;
         }
+        self.run_online();
         self.take_dropped_files(context);
         self.handle_keys(context);
         while let Some(event) = self.media_keys.try_recv() {

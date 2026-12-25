@@ -43,7 +43,7 @@ Ba ưu tiên, theo thứ tự khi phải đánh đổi:
 ### Online (M4)
 
 - Radio internet và link âm thanh trực tiếp; HLS và link video qua libmpv.
-- Link trang video qua `yt-dlp` do người dùng tự cài.
+- Link trang video và playlist công khai qua `yt-dlp` do người dùng tự cài. Phần chỉ lấy tiếng có từ sau M1.
 
 ## Không làm
 
