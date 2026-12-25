@@ -4,8 +4,10 @@
 pub mod eq_band;
 pub mod eq_curve;
 pub mod lcd_display;
+pub mod oscilloscope;
 pub mod playlist_table;
 pub mod slider;
+pub mod spectrum;
 pub mod title_bar;
 pub mod transport_button;
 

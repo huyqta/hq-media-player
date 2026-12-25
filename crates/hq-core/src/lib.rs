@@ -16,6 +16,6 @@ pub use equalizer::{
 };
 pub use playback::{PlaybackState, PlayerCommand, PlayerEvent, StateInput};
 pub use playlist::{Playlist, PlaylistEntry, RepeatMode};
-pub use settings::{InterfaceSettings, Language, Settings, SettingsError};
+pub use settings::{InterfaceSettings, Language, Settings, SettingsError, Visualizer};
 pub use track::{MediaSource, TrackInfo};
 pub use units::{Balance, Decibels, TrackId, Volume};

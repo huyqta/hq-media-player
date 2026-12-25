@@ -8,7 +8,7 @@ use eframe::egui::{
 use super::bevel;
 use crate::skin::Skin;
 
-const HEIGHT: f32 = 88.0;
+pub const HEIGHT: f32 = 88.0;
 const DIGIT: Vec2 = Vec2::new(19.0, 34.0);
 /// Speed of a title too long to fit, in points per second.
 const SCROLL_SPEED: f32 = 30.0;

@@ -82,6 +82,7 @@ Preset đi kèm (dB, từ 31 Hz đến 16 kHz), tự soạn và có thể chỉn
 
 - FFT 4096 mẫu, cửa sổ Hann, trộn hai kênh, tính lại mỗi khung hình trên luồng UI, bộ đệm dùng lại.
 - Chuẩn hóa để sóng sin toàn thang ở giữa bin cho 0 dBFS (nhân 2, chia tổng cửa sổ).
+- Đỉnh cục bộ được nội suy parabol (trên thang dB) với hai bin kề. Không có bước này, sin nằm giữa hai bin đọc hụt tới 1.4 dB (1 kHz ở 48 kHz hụt khoảng 0.6 dB), trượt test ±0.5 dB.
 - Số cột 20 đến 64, chia theo logarit 40 Hz đến 16 kHz, mỗi cột lấy giá trị lớn nhất. Cột tần thấp hẹp hơn một bin thì nội suy.
 - Thang hiển thị -70 đến 0 dB. Cột lên ngay, xuống 30 dB/giây; vạch đỉnh giữ 0.5 giây rồi rơi nhanh dần. Tính theo thời gian thực trôi qua, không theo số khung hình.
 - Oscilloscope: căn theo điểm cắt 0 đi lên để hình đứng yên hơn.
