@@ -122,6 +122,10 @@ impl Loader {
 
     /// Reads tags and lengths of rows that were just added.
     pub fn read_info(&self, rows: Vec<(TrackId, PathBuf)>) {
+        let rows = rows
+            .into_iter()
+            .filter(|(_, path)| !path.to_str().is_some_and(hq_core::is_web_url))
+            .collect();
         // The reader only ends when the loader is dropped.
         let _ = self.tags.send(rows);
     }

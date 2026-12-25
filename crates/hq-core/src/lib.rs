@@ -19,5 +19,5 @@ pub use playback::{PlaybackState, PlayerCommand, PlayerEvent, StateInput};
 pub use playlist::{Playlist, PlaylistEntry, RepeatMode};
 pub use session::Session;
 pub use settings::{InterfaceSettings, Language, Settings, SettingsError, Visualizer};
-pub use track::{MediaSource, TrackInfo};
+pub use track::{MediaSource, OnlineTrack, TrackInfo, is_web_url};
 pub use units::{Balance, Decibels, TrackId, Volume};

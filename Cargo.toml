@@ -31,6 +31,7 @@ proptest = "1"
 rubato = "5.1.1"
 raw-window-handle = "0.6.2"
 serde = { version = "1.0", features = ["derive"] }
+serde_json = "1.0"
 symphonia = { version = "0.6.1", default-features = false, features = [
     "aac", "adpcm", "aiff", "alac", "flac", "id3v1", "id3v2", "isomp4", "mkv",
     "mp3", "ogg", "opt-simd", "pcm", "vorbis", "wav",

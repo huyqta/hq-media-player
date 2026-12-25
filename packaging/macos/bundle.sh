@@ -17,6 +17,7 @@ lipo -create -output "$app/Contents/MacOS/hq-media-player" \
   target/aarch64-apple-darwin/release/hq-media-player \
   target/x86_64-apple-darwin/release/hq-media-player
 sed "s/@VERSION@/$version/g" packaging/macos/Info.plist > "$app/Contents/Info.plist"
+./packaging/macos/tools.sh "$app/Contents/Resources/tools"
 # Ad-hoc signature: no developer identity, but Apple Silicon refuses to run
 # a bundle without any signature.
 codesign --force --sign - "$app"

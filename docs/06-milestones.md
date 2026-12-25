@@ -49,7 +49,7 @@ Dấu 👤 là việc cần người kiểm tra trên máy có loa và màn hìn
 |---|---|---|
 | M4-01 | Radio, link âm thanh | Tự nối lại khi mất mạng 10 giây |
 | M4-02 | HLS, link video | 👤 |
-| M4-03 | `yt-dlp` tùy chọn | Thiếu chương trình thì hướng dẫn rõ, không lỗi |
+| M4-03 | `yt-dlp` tùy chọn (phần tải tiếng và playlist đã làm sớm; video còn lại) | Thiếu chương trình thì hướng dẫn rõ, không lỗi |
 | M4-04 | Ký, notarize, phát hành | Cần tài khoản và khóa của chủ dự án |
 
 ## Thế nào là xong một việc

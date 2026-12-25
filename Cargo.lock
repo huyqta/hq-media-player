@@ -1917,6 +1917,7 @@ dependencies = [
  "raw-window-handle",
  "rfd",
  "serde",
+ "serde_json",
  "souvlaki",
  "tempfile",
  "thiserror 2.0.24",

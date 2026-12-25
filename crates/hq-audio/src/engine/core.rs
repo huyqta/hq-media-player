@@ -144,18 +144,24 @@ impl EngineCore {
         match command {
             EngineCommand::Load {
                 id,
-                source: MediaSource::File(path),
+                source,
                 start,
                 autoplay,
-            } => {
-                self.forget_next();
-                self.after_flush(Pending::Load {
+            } => match source {
+                MediaSource::File(path) => {
+                    self.forget_next();
+                    self.after_flush(Pending::Load {
+                        id,
+                        path,
+                        start,
+                        autoplay,
+                    });
+                }
+                MediaSource::Online(_) => self.emit(EngineEvent::TrackFailed {
                     id,
-                    path,
-                    start,
-                    autoplay,
-                });
-            }
+                    reason: "a web source has to be downloaded first".into(),
+                }),
+            },
             EngineCommand::Play => self.play(),
             EngineCommand::Pause => self.pause(),
             EngineCommand::Stop => {
@@ -177,7 +183,8 @@ impl EngineCore {
             }
             EngineCommand::Seek(position) => self.seek(position),
             EngineCommand::SetNext(next) => {
-                self.set_next(next.map(|(id, MediaSource::File(path))| (id, path)));
+                let next = next.and_then(|(id, source)| Some((id, source.path()?.to_owned())));
+                self.set_next(next);
             }
         }
     }
