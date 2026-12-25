@@ -13,6 +13,7 @@ mod storage;
 mod strings;
 mod theme;
 mod views;
+mod waveform;
 mod widgets;
 mod window_fit;
 

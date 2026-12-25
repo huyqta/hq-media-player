@@ -10,6 +10,7 @@ pub mod slider;
 pub mod spectrum;
 pub mod title_bar;
 pub mod transport_button;
+pub mod waveform_seek;
 
 use eframe::egui::{Color32, Painter, Rect, Stroke, StrokeKind};
 

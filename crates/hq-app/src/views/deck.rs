@@ -13,6 +13,7 @@ use crate::views::visualizer::visualizer;
 use crate::widgets::lcd_display::{self, Display, lcd};
 use crate::widgets::slider::{Slider, slider};
 use crate::widgets::transport_button::{Face, button};
+use crate::widgets::waveform_seek::{WaveformSeek, waveform_seek};
 
 /// Share of the top row taken by the time display.
 const LCD_SHARE: f32 = 0.62;
@@ -69,28 +70,25 @@ fn seek_bar<E: PlaybackEngine>(ui: &mut egui::Ui, player: &mut Player<E>, state:
         .now_playing()
         .and_then(|now| now.info.duration)
         .unwrap_or(Duration::ZERO);
-    let seconds = length.as_secs_f32().max(0.001);
-    let position = player.position().as_secs_f32();
-    let options = Slider {
+    let waveform = state.waveform.as_ref();
+    let view = WaveformSeek {
         label: state.strings.position,
-        min: 0.0,
-        max: seconds,
-        default: 0.0,
-        width: ui.available_width(),
-        centered: false,
+        peaks: waveform.map(|waveform| &waveform.peaks),
+        covered: waveform.map_or(0.0, |waveform| waveform.covered),
+        // While dragging, only the marker moves; the jump happens on release.
+        position: state
+            .seek_preview
+            .unwrap_or_else(|| player.position().as_secs_f32()),
+        length: length.as_secs_f32(),
     };
-    // While dragging, only the knob moves; the jump happens on release.
-    let shown = state.seek_preview.unwrap_or(position);
-    let changed = slider(ui, &state.skin, shown, &options);
-    let dragging = ui.input(|input| input.pointer.primary_down());
-    if let Some(target) = changed {
-        state.seek_preview = Some(target);
+    let changed = waveform_seek(ui, &state.skin, &view);
+    if changed.is_some() {
+        state.seek_preview = changed;
     }
-    if !dragging
+    if !ui.input(|input| input.pointer.primary_down())
         && let Some(target) = state.seek_preview.take()
-        && !length.is_zero()
     {
-        let target = Duration::from_secs_f32(target.clamp(0.0, seconds));
+        let target = Duration::from_secs_f32(target.max(0.0));
         player.command(PlayerCommand::Seek(target));
     }
 }

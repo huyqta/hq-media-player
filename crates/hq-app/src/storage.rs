@@ -16,6 +16,12 @@ pub fn settings_path() -> Option<PathBuf> {
     Some(dirs.config_dir().join(SETTINGS_FILE))
 }
 
+/// Where things that can be rebuilt are kept.
+pub fn cache_folder() -> Option<PathBuf> {
+    let dirs = directories::ProjectDirs::from("", "", "HQ Media Player")?;
+    Some(dirs.cache_dir().to_owned())
+}
+
 /// Reads the settings. A damaged file is renamed to `.bak` and the defaults are
 /// used, so a bad file never prevents the player from starting.
 pub fn load_settings(path: &Path) -> Settings {

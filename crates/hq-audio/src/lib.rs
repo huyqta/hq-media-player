@@ -12,6 +12,7 @@ pub mod resample;
 pub mod shared;
 pub mod stream;
 pub mod wav;
+pub mod waveform;
 
 pub use engine::{AudioEngine, EngineCore, EngineShared};
 pub use error::Error;
